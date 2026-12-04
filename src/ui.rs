@@ -15,6 +15,7 @@ mod search;
 mod selection_preview;
 mod sequence;
 pub mod settings;
+mod text_input;
 mod text_preview;
 pub mod theme;
 mod workspace;

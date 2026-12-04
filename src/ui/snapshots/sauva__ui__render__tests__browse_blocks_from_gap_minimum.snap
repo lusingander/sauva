@@ -17,4 +17,4 @@ expression: "render_to_text(&state, width, height)"
    002F00–002FDF  Kangxi Radicals
    002FF0–002FFF  Ideographic Description Characters
 
- k/j Move  Enter Points  BS Back  Esc Close         F1 Help
+ / Filter  k/j Move  Enter Points  Esc Close        F1 Help

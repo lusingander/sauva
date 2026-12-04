@@ -223,6 +223,19 @@ pub fn browse_blocks() -> AppState {
 }
 
 #[cfg(test)]
+pub fn browse_block_filter(query: &str) -> AppState {
+    let mut state = browse_blocks();
+    update(&mut state, Action::OpenBlockFilter);
+    for character in query.chars() {
+        update(
+            &mut state,
+            Action::EditBlockFilter(InputRequest::InsertChar(character)),
+        );
+    }
+    state
+}
+
+#[cfg(test)]
 pub fn browse_blocks_from_gap() -> AppState {
     browse(0x2fe0, BrowseLevel::Block)
 }
