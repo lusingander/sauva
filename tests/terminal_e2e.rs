@@ -1400,7 +1400,9 @@ fn block_filter_uses_custom_bindings_and_input_cursor_without_changing_search()
     terminal.send(Key::Char('f'))?;
     terminal.wait_until(|screen| screen.row_text(2).contains("Filter  |"))?;
     terminal.send_str("arrows")?;
-    terminal.wait_until(|screen| screen.row_text(0).contains("U+2190"))?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Filter  arrows|") && screen.row_text(0).contains("U+2190")
+    })?;
     terminal.send(Key::F(3))?;
     terminal.wait_until(|screen| screen.contains("Block Code Points"))?;
     terminal.send(Key::Enter)?;
