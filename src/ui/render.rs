@@ -1121,28 +1121,31 @@ mod tests {
     fn matches_remain_visible_on_selected_and_unselected_rows() {
         let color_theme = test_color_theme();
         for (width, height) in [MINIMUM_SIZE, STANDARD_SIZE, WIDE_SIZE] {
-            for state in [
-                fixtures::search_name_results(),
-                fixtures::browse_block_filter(" \tLaTiN \t"),
+            let list_width = crate::ui::layout::search(Rect::new(0, 0, width, height))
+                .results
+                .width;
+            for (state, expected) in [
+                (fixtures::search_name_results(), "RIGHTWARDS ARROW"),
+                (fixtures::browse_block_filter(" \tLaTiN \t"), "Latin"),
             ] {
                 let buffer = render_to_buffer(&state, width, height, &color_theme);
-                assert!(buffer.content.iter().any(|cell| {
-                    cell.fg == color_theme.selection.fg
-                        && cell.bg == color_theme.selection.bg
-                        && cell.modifier.contains(Modifier::BOLD)
-                }));
-                assert!(buffer.content.iter().any(|cell| {
-                    cell.fg == color_theme.r#match
-                        && cell.bg == color_theme.bg
-                        && cell.modifier.contains(Modifier::BOLD)
-                }));
-                assert!(
-                    !buffer
-                        .cell((3, 5))
-                        .unwrap()
-                        .modifier
-                        .contains(Modifier::BOLD)
-                );
+                for (row, selected) in [(5, true), (6, false)] {
+                    let (fg, bg) = if selected {
+                        (color_theme.selection.fg, color_theme.selection.bg)
+                    } else {
+                        (color_theme.r#match, color_theme.bg)
+                    };
+                    let highlighted = (0..list_width)
+                        .map(|column| buffer.cell((column, row)).unwrap())
+                        .filter(|cell| cell.modifier.contains(Modifier::BOLD))
+                        .map(|cell| {
+                            assert_eq!(cell.fg, fg);
+                            assert_eq!(cell.bg, bg);
+                            cell.symbol()
+                        })
+                        .collect::<String>();
+                    assert_eq!(highlighted, expected, "{width}x{height}, row {row}");
+                }
             }
         }
     }
