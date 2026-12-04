@@ -23,7 +23,7 @@ These settings control the TUI's colors:
 | `accent` | `"cyan"` | Accented text and grapheme markers |
 | `heading` | `"blue"` | Section headings |
 | `border` | `"darkgray"` | Borders and scrollbars |
-| `match` | `"yellow"` | Search matches |
+| `match` | `"yellow"` | Search and block filter matches |
 | `key` | `"yellow"` | Key labels in help and the footer |
 | `link` | `"blue"` | Link text |
 | `selection.fg` | `"black"` | Selected item text |
@@ -72,7 +72,7 @@ See [Glyph Preview](./glyph-preview.md) for examples and the complete font selec
 
 ### `input_cursor`
 
-The cursor shown in the search input.
+The cursor shown in Search and the Block filter.
 
 - Default: `"native"`, using the terminal's native cursor.
 - Use `{ text = "..." }` for a text cursor. Its text must occupy exactly one terminal cell, without control characters.

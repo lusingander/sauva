@@ -15,12 +15,14 @@ mod search;
 mod selection_preview;
 mod sequence;
 pub mod settings;
+mod text_input;
 mod text_preview;
 pub mod theme;
 mod workspace;
 
 use ratatui::{
     layout::Rect,
+    style::Style,
     text::{Line, Span},
 };
 use unicode_segmentation::UnicodeSegmentation;
@@ -81,6 +83,30 @@ pub fn glyph_preview_request(
     })
 }
 
+pub fn matched_spans(text: &str, query: Option<&str>, style: Style) -> Vec<Span<'static>> {
+    let Some(query) = query.filter(|query| !query.is_empty()) else {
+        return vec![Span::raw(text.to_owned())];
+    };
+
+    let mut spans = Vec::new();
+    let mut previous_end = 0;
+    for (start, matched) in text
+        .to_ascii_lowercase()
+        .match_indices(&query.to_ascii_lowercase())
+    {
+        if previous_end < start {
+            spans.push(Span::raw(text[previous_end..start].to_owned()));
+        }
+        let end = start + matched.len();
+        spans.push(Span::styled(text[start..end].to_owned(), style));
+        previous_end = end;
+    }
+    if previous_end < text.len() {
+        spans.push(Span::raw(text[previous_end..].to_owned()));
+    }
+    spans
+}
+
 fn selectable_list_line(
     line: Line<'static>,
     selected: bool,
@@ -131,6 +157,29 @@ fn padded_line(mut line: Line<'static>, width: usize) -> Line<'static> {
 mod tests {
     use super::*;
     use crate::fixtures;
+
+    #[rstest::rstest]
+    #[case("FACE TO FACE", Some("FACE"), vec!["FACE", "FACE"])]
+    #[case("Latin latin LATIN", Some("lAtIn"), vec!["Latin", "latin", "LATIN"])]
+    #[case("界Latin界", Some("LATIN"), vec!["Latin"])]
+    #[case("Basic Latin", Some(""), vec![])]
+    #[case("Basic Latin", None, vec![])]
+    #[case("Basic Latin", Some("Greek"), vec![])]
+    fn highlights_all_matches_without_changing_the_original_text(
+        #[case] text: &str,
+        #[case] query: Option<&str>,
+        #[case] expected: Vec<&str>,
+    ) {
+        let style = crate::ui::theme::ColorTheme::default().match_style(false);
+        let spans = matched_spans(text, query, style);
+        let highlighted = spans
+            .iter()
+            .filter(|span| span.style == style)
+            .map(|span| span.content.as_ref())
+            .collect::<Vec<_>>();
+        assert_eq!(highlighted, expected);
+        assert_eq!(Line::from(spans).to_string(), text);
+    }
 
     fn glyph_preview_request(area: Rect, state: &AppState) -> Option<GlyphPreviewRequest> {
         super::glyph_preview_request(area, state, &UiSettings::default())

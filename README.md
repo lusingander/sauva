@@ -70,7 +70,7 @@ printf 'Á👩‍💻' | sauva --text -
 | <kbd>Enter</kbd> | Open the selected item or inspect a code point |
 | <kbd>Backspace</kbd> | Go back in Browse or return from the Inspector to its source list |
 | <kbd>Esc</kbd> | Close the current view; quit from the Inspector or Sequence |
-| <kbd>/</kbd> | Open Search from the Inspector |
+| <kbd>/</kbd> | Open Search from the Inspector; filter the Block list |
 | <kbd>F1</kbd> | Open or close contextual help |
 | <kbd>Ctrl-C</kbd> | Quit from any view |
 

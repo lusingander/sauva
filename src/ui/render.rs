@@ -47,7 +47,7 @@ pub fn render(
                 }
                 inspector::render(frame, inspector_layout.details, state, color_theme);
             }
-            View::Browser => browser::render(frame, layout.main, state, color_theme),
+            View::Browser => browser::render(frame, layout.main, state, color_theme, ui),
             View::Search => search::render(frame, layout.main, state, color_theme, ui),
             View::Bookmarks => bookmarks::render(frame, layout.main, state, color_theme, ui),
             View::Sequence => sequence::render(frame, layout.main, state, color_theme),
@@ -127,7 +127,7 @@ fn header_location(state: &AppState, context: Context) -> String {
         ),
         Context::BrowsePlane => "Browse / Planes".to_owned(),
         Context::BrowseRange => "Browse / Ranges".to_owned(),
-        Context::BrowseBlock => "Browse / Blocks".to_owned(),
+        Context::BrowseBlock | Context::BrowseBlockFilter => "Browse / Blocks".to_owned(),
         Context::BrowseCodePoints => "Browse / Code Points".to_owned(),
         Context::NormalizationResult => format!(
             "Sequence / {} Result",
@@ -190,9 +190,15 @@ fn header_status(state: &AppState) -> String {
             })
         }
         View::Normalization => state.normalization().unwrap().form().label().to_owned(),
-        View::Browser => state
-            .browse()
-            .map_or_else(String::new, |browse| browse.cursor().to_string()),
+        View::Browser => state.browse().map_or_else(String::new, |browse| {
+            if browse.level() == crate::browser::BrowseLevel::Block
+                && browse.selected_block().is_none()
+            {
+                "0 blocks".to_owned()
+            } else {
+                browse.cursor().to_string()
+            }
+        }),
         View::Search => {
             let search = state
                 .search()
@@ -324,6 +330,31 @@ mod tests {
         },
         ui::theme::{DifferenceColors, SelectionColors, StatusColors},
     };
+
+    #[rstest::rstest]
+    #[case("", 0, 100, 30, "browse_block_filter_empty_standard")]
+    #[case("latin", 0, 100, 30, "browse_block_filter_results_standard")]
+    #[case("not a block", 0, 100, 30, "browse_block_filter_no_results_standard")]
+    #[case("latin", 9, 60, 16, "browse_block_filter_results_minimum_scrolled")]
+    #[case("not a block", 0, 60, 16, "browse_block_filter_no_results_minimum")]
+    #[case("arrows", 0, 140, 40, "browse_block_filter_results_wide")]
+    fn renders_block_filter(
+        #[case] query: &str,
+        #[case] moves: usize,
+        #[case] width: u16,
+        #[case] height: u16,
+        #[case] name: &str,
+    ) {
+        let mut state = fixtures::browse_block_filter(query);
+        update(
+            &mut state,
+            Action::ResizeBrowserViewport(browser_list_height(Rect::new(0, 0, width, height))),
+        );
+        for _ in 0..moves {
+            update(&mut state, Action::MoveBrowser(BrowseMove::Down));
+        }
+        insta::assert_snapshot!(name, render_to_text(&state, width, height));
+    }
 
     #[rstest::rstest]
     #[case(
@@ -1065,6 +1096,7 @@ mod tests {
                 (fixtures::browse_planes(), 3),
                 (fixtures::browse_ranges(), 3),
                 (fixtures::browse_blocks(), 3),
+                (fixtures::browse_block_filter("latin"), 5),
             ] {
                 let buffer = render_to_buffer(&state, width, height, &color_theme);
                 for x in 2..right {
@@ -1086,25 +1118,36 @@ mod tests {
     }
 
     #[test]
-    fn search_matches_remain_visible_on_selected_and_unselected_rows() {
+    fn matches_remain_visible_on_selected_and_unselected_rows() {
         let color_theme = test_color_theme();
-        let (width, height) = STANDARD_SIZE;
-        let buffer = render_to_buffer(
-            &fixtures::search_name_results(),
-            width,
-            height,
-            &color_theme,
-        );
-
-        assert!(buffer.content.iter().any(|cell| {
-            cell.fg == color_theme.selection.fg && cell.bg == color_theme.selection.bg
-        }));
-        assert!(
-            buffer
-                .content
-                .iter()
-                .any(|cell| { cell.fg == color_theme.r#match && cell.bg == color_theme.bg })
-        );
+        for (width, height) in [MINIMUM_SIZE, STANDARD_SIZE, WIDE_SIZE] {
+            let list_width = crate::ui::layout::search(Rect::new(0, 0, width, height))
+                .results
+                .width;
+            for (state, expected) in [
+                (fixtures::search_name_results(), "RIGHTWARDS ARROW"),
+                (fixtures::browse_block_filter(" \tLaTiN \t"), "Latin"),
+            ] {
+                let buffer = render_to_buffer(&state, width, height, &color_theme);
+                for (row, selected) in [(5, true), (6, false)] {
+                    let (fg, bg) = if selected {
+                        (color_theme.selection.fg, color_theme.selection.bg)
+                    } else {
+                        (color_theme.r#match, color_theme.bg)
+                    };
+                    let highlighted = (0..list_width)
+                        .map(|column| buffer.cell((column, row)).unwrap())
+                        .filter(|cell| cell.modifier.contains(Modifier::BOLD))
+                        .map(|cell| {
+                            assert_eq!(cell.fg, fg);
+                            assert_eq!(cell.bg, bg);
+                            cell.symbol()
+                        })
+                        .collect::<String>();
+                    assert_eq!(highlighted, expected, "{width}x{height}, row {row}");
+                }
+            }
+        }
     }
 
     #[test]
@@ -1782,63 +1825,71 @@ mod tests {
     }
 
     #[test]
-    fn search_places_the_terminal_cursor_after_the_input() {
-        let state = fixtures::search_name_results();
-        let (width, height) = STANDARD_SIZE;
-        let backend = TestBackend::new(width, height);
-        let mut terminal = Terminal::new(backend).unwrap();
+    fn text_inputs_place_the_terminal_cursor_after_the_query() {
+        for (state, position) in [
+            (fixtures::search_name_results(), (25, 2)),
+            (fixtures::browse_block_filter("latin"), (14, 2)),
+        ] {
+            let (width, height) = STANDARD_SIZE;
+            let backend = TestBackend::new(width, height);
+            let mut terminal = Terminal::new(backend).unwrap();
 
-        terminal
-            .draw(|frame| {
-                render(
-                    frame,
-                    &state,
-                    &ColorTheme::default(),
-                    &UiSettings::default(),
-                    &ResolvedKeymap::default(),
-                )
-            })
-            .unwrap();
+            terminal
+                .draw(|frame| {
+                    render(
+                        frame,
+                        &state,
+                        &ColorTheme::default(),
+                        &UiSettings::default(),
+                        &ResolvedKeymap::default(),
+                    )
+                })
+                .unwrap();
 
-        terminal.backend_mut().assert_cursor_position((25, 2));
+            terminal.backend_mut().assert_cursor_position(position);
+        }
     }
 
     #[test]
-    fn text_input_cursor_hides_the_terminal_cursor_in_search_and_help() {
-        let mut state = fixtures::search_name_results();
-        let (width, height) = STANDARD_SIZE;
-        let backend = TestBackend::new(width, height);
-        let mut terminal = Terminal::new(backend).unwrap();
-        let ui = UiSettings {
-            input_cursor: crate::ui::settings::InputCursor::Text("|".to_owned()),
-            ..UiSettings::default()
-        };
+    fn text_input_cursor_hides_the_terminal_cursor_in_input_views_and_help() {
+        for mut state in [
+            fixtures::search_name_results(),
+            fixtures::browse_block_filter("latin"),
+        ] {
+            let (width, height) = STANDARD_SIZE;
+            let backend = TestBackend::new(width, height);
+            let mut terminal = Terminal::new(backend).unwrap();
+            let ui = UiSettings {
+                input_cursor: crate::ui::settings::InputCursor::Text("|".to_owned()),
+                ..UiSettings::default()
+            };
 
-        terminal
-            .draw(|frame| {
-                render(
-                    frame,
-                    &state,
-                    &ColorTheme::default(),
-                    &ui,
-                    &ResolvedKeymap::default(),
-                )
-            })
-            .unwrap();
-        assert!(!terminal.backend().cursor_visible());
+            terminal
+                .draw(|frame| {
+                    render(
+                        frame,
+                        &state,
+                        &ColorTheme::default(),
+                        &ui,
+                        &ResolvedKeymap::default(),
+                    )
+                })
+                .unwrap();
+            assert!(!terminal.backend().cursor_visible());
 
-        update(&mut state, Action::ToggleHelp);
-        terminal
-            .draw(|frame| {
-                render(
-                    frame,
-                    &state,
-                    &ColorTheme::default(),
-                    &ui,
-                    &ResolvedKeymap::default(),
-                )
-            })
-            .unwrap();
-        assert!(!terminal.backend().cursor_visible());
+            update(&mut state, Action::ToggleHelp);
+            terminal
+                .draw(|frame| {
+                    render(
+                        frame,
+                        &state,
+                        &ColorTheme::default(),
+                        &ui,
+                        &ResolvedKeymap::default(),
+                    )
+                })
+                .unwrap();
+            assert!(!terminal.backend().cursor_visible());
+        }
     }
 }

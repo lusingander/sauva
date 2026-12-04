@@ -11,16 +11,25 @@ use crate::{
     browser::{BrowseLevel, BrowseState},
     ui::{
         key_value::{self, KeyValue},
-        layout::browser,
+        layout::{self, browser},
+        matched_spans,
         scrollbar::{self, ViewportScrollbar},
         selectable_list_line, selection_preview,
+        settings::UiSettings,
+        text_input,
         theme::ColorTheme,
         workspace,
     },
     unicode::{CodePoint, Plane, UnicodeDatabase, plane::PlaneRange},
 };
 
-pub fn render(frame: &mut Frame, area: Rect, state: &AppState, color_theme: &ColorTheme) {
+pub fn render(
+    frame: &mut Frame,
+    area: Rect,
+    state: &AppState,
+    color_theme: &ColorTheme,
+    ui: &UiSettings,
+) {
     let browse = state
         .browse()
         .expect("the browser view always has browse state");
@@ -59,9 +68,24 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState, color_theme: &Col
             if let Some(context) = layout.context {
                 render_block_context(frame, context, browse, color_theme);
             }
+            let navigator = match browse.block_filter() {
+                Some(input) => {
+                    let filtered = layout::search(area);
+                    text_input::render(
+                        frame,
+                        filtered.input,
+                        input,
+                        "Filter  ",
+                        &ui.input_cursor,
+                        color_theme,
+                    );
+                    filtered.results
+                }
+                None => layout.navigator,
+            };
             render_block_navigator(
                 frame,
-                layout.navigator,
+                navigator,
                 browse,
                 browse
                     .visible_list_items()
@@ -100,32 +124,57 @@ fn render_block_navigator(
     visible_items: std::ops::Range<usize>,
     color_theme: &ColorTheme,
 ) {
-    let selected = browse
-        .selected_block()
-        .expect("the block level has a selected block");
-    let content = workspace::render_primary_heading(frame, area, "Blocks", None, color_theme);
-    let rows = visible_items
-        .clone()
-        .map(|index| {
-            let item = UnicodeDatabase::block(index).expect("the viewport contains valid blocks");
-            let is_selected = item == selected;
-            selectable_list_line(
-                Line::from(format!(
-                    "{:06X}–{:06X}  {}",
+    let selected = browse.selected_block();
+    let query = browse.block_filter().map(|input| {
+        input
+            .value()
+            .trim_matches(|character: char| character.is_ascii_whitespace())
+    });
+    let count = browse.block_filter().map(|_| {
+        format!(
+            "{} / {}",
+            browse.block_count(),
+            UnicodeDatabase::blocks().len()
+        )
+    });
+    let content =
+        workspace::render_primary_heading(frame, area, "Blocks", count.as_deref(), color_theme);
+    let rows = if browse.block_count() == 0 {
+        vec![Line::styled(
+            "No matching blocks",
+            Style::new().fg(color_theme.muted),
+        )]
+    } else {
+        visible_items
+            .clone()
+            .map(|index| {
+                let item = browse
+                    .block_item(index)
+                    .expect("the viewport contains valid blocks");
+                let is_selected = Some(item) == selected;
+                let mut spans = vec![Span::raw(format!(
+                    "{:06X}–{:06X}  ",
                     item.start().value(),
                     item.end().value(),
-                    item.name()
-                )),
-                is_selected,
-                content.width,
-                color_theme.selection,
-            )
-        })
-        .collect::<Vec<_>>();
+                ))];
+                spans.extend(matched_spans(
+                    item.name(),
+                    query,
+                    color_theme.match_style(is_selected),
+                ));
+                selectable_list_line(
+                    Line::from(spans),
+                    is_selected,
+                    content.width,
+                    color_theme.selection,
+                )
+            })
+            .collect::<Vec<_>>()
+    };
 
     frame.render_widget(Paragraph::new(rows), content);
     frame.render_widget(
-        ViewportScrollbar::new(UnicodeDatabase::blocks().len(), visible_items)
+        ViewportScrollbar::new(browse.block_count(), visible_items)
             .style(color_theme.border_style()),
         scrollbar::area_for_primary(frame.area(), area, content),
     );
@@ -137,9 +186,14 @@ fn render_block_context(
     browse: &BrowseState,
     color_theme: &ColorTheme,
 ) {
-    let block = browse
-        .selected_block()
-        .expect("the block level has a selected block");
+    let Some(block) = browse.selected_block() else {
+        let content = workspace::render_rail_heading(frame, area, "Selection", None, color_theme);
+        frame.render_widget(
+            Paragraph::new("No block selected").style(Style::new().fg(color_theme.muted)),
+            content,
+        );
+        return;
+    };
     let start = block.start().to_string();
     let end = block.end().to_string();
     let size = (block.end().value() - block.start().value() + 1).to_string();

@@ -83,7 +83,7 @@ Sauva rejects invalid bindings at startup, including:
 - Duplicate keys for a command, including equivalent forms such as `G` and `shift-g`.
 - A key assigned to two different commands in the same context.
 - A local binding that uses a global key for a different command.
-- Global or search bindings that would intercept search input editing.
+- Global, search, or block filter bindings that would intercept text input editing.
 
 For example, binding <kbd>j</kbd> to `search.next_result` is rejected because <kbd>j</kbd> is needed for typing the query. Use an arrow key or another combination that is not an input editing key.
 

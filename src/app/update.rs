@@ -265,7 +265,25 @@ fn update_inspector(state: &mut AppState, action: Action) {
 }
 
 fn update_browser(state: &mut AppState, action: Action) {
+    if state.help.is_open() {
+        return;
+    }
     match action {
+        Action::OpenBlockFilter => state
+            .browse
+            .as_mut()
+            .expect("the browser view always has browse state")
+            .open_block_filter(),
+        Action::CloseBlockFilter => state
+            .browse
+            .as_mut()
+            .expect("the browser view always has browse state")
+            .close_block_filter(),
+        Action::EditBlockFilter(request) => state
+            .browse
+            .as_mut()
+            .expect("the browser view always has browse state")
+            .edit_block_filter(request),
         Action::AdvanceBrowser => {
             let previous_preview = state.preview_code_point();
             let (target, cursor) = {

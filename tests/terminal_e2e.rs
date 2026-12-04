@@ -1282,6 +1282,149 @@ fn browses_through_planes_and_ranges_to_inspect_a_code_point() -> termlens::Resu
 }
 
 #[test]
+fn filters_blocks_and_returns_through_help_resizes_and_code_points() -> termlens::Result<()> {
+    let mut terminal = spawn("off")?;
+    terminal.wait_until(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
+    terminal.send(Key::Char('b'))?;
+    terminal.wait_until(|screen| {
+        screen.row_text(0).contains("Browse / Blocks") && footer_contains(screen, &["/ Filter"])
+    })?;
+    terminal.send(Key::Char('/'))?;
+    terminal.wait_until(|screen| screen.row_text(2).contains("Filter"))?;
+    terminal.send_str("latinx")?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("latinx") && screen.contains("No matching blocks")
+    })?;
+    terminal.send(Key::Backspace)?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Filter  latin")
+            && !screen.row_text(2).contains("latinx")
+            && screen.row_text(0).contains("U+0000")
+            && !screen.contains("No matching blocks")
+    })?;
+    terminal.send(Key::Ctrl('n'))?;
+    terminal.wait_until(|screen| screen.row_text(0).contains("U+0080"))?;
+    terminal.send(Key::F(1))?;
+    terminal.wait_until(|screen| screen.contains("Keybindings · Filter Blocks"))?;
+    terminal.send(Key::Esc)?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Filter  latin") && screen.row_text(0).contains("U+0080")
+    })?;
+    resize_and_wait(&mut terminal, 60, 16, |screen| {
+        screen.row_text(2).contains("Filter  latin")
+            && !screen.contains("Selection")
+            && footer_contains(screen, &["Esc Cancel", "F1 Help"])
+    })?;
+    terminal.send(Key::Enter)?;
+    terminal.wait_until(|screen| {
+        screen.contains("Block Code Points") && screen.row_text(0).contains("U+0080")
+    })?;
+    terminal.send(Key::Backspace)?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Filter  latin")
+            && screen.row_text(0).contains("U+0080")
+            && footer_contains(screen, &["Esc Cancel"])
+    })?;
+    resize_and_wait(&mut terminal, 100, 30, |screen| {
+        screen.contains("Selection")
+            && screen.row_text(3).contains("Latin-1 Supplement")
+            && footer_contains(screen, &["Esc Cancel", "F1 Help"])
+    })?;
+    terminal.send(Key::Esc)?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).trim_start().starts_with("Blocks")
+            && screen.row_text(0).contains("U+0041")
+            && footer_contains(screen, &["/ Filter"])
+    })?;
+    terminal.send(Key::Esc)?;
+    terminal.wait_until(|screen| {
+        screen.row_text(0).contains("Inspector") && screen.contains("LATIN CAPITAL LETTER A")
+    })?;
+    quit(&mut terminal)?;
+    Ok(())
+}
+
+#[test]
+fn block_filter_uses_custom_bindings_and_input_cursor_without_changing_search()
+-> termlens::Result<()> {
+    let directory = tempdir()?;
+    let path = directory.path().join("config.toml");
+    fs::write(
+        &path,
+        r#"
+        [ui.input_cursor]
+        text = '|'
+        [keybindings.inspector]
+        search = ['s']
+        [keybindings.browse_block]
+        filter = ['f']
+        [keybindings.browse_block_filter]
+        move_down = ['ctrl-j']
+        activate = ['f3']
+        close = ['f4']
+    "#,
+    )?;
+    let mut terminal = termlens::bin!(
+        "sauva",
+        size(100, 30),
+        env("SAUVA_CONFIG_FILE", &path),
+        args(["--graphics", "off"])
+    )?;
+    terminal.wait_until(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
+    terminal.send(Key::Char('b'))?;
+    terminal.wait_until(|screen| footer_contains(screen, &["f Filter"]))?;
+    terminal.send(Key::Char('f'))?;
+    terminal.wait_until(|screen| screen.row_text(2).contains("Filter  |"))?;
+    terminal.send_str("arrows")?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Filter  arrows|") && screen.row_text(0).contains("U+2190")
+    })?;
+    terminal.send(Key::Ctrl('j'))?;
+    terminal.wait_until(|screen| screen.row_text(0).contains("U+27F0"))?;
+    terminal.send(Key::F(1))?;
+    terminal.wait_until(|screen| {
+        screen.contains("Keybindings · Filter Blocks")
+            && screen.contains("Ctrl-j")
+            && screen.contains("F3")
+            && screen.contains("F4")
+    })?;
+    terminal.send(Key::Esc)?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Filter  arrows|") && screen.row_text(0).contains("U+27F0")
+    })?;
+    terminal.send(Key::F(4))?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).trim_start().starts_with("Blocks")
+            && screen.row_text(0).contains("U+0041")
+    })?;
+    terminal.send(Key::Char('f'))?;
+    terminal.wait_until(|screen| screen.row_text(2).contains("Filter  |"))?;
+    terminal.send_str("arrows")?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Filter  arrows|") && screen.row_text(0).contains("U+2190")
+    })?;
+    terminal.send(Key::F(3))?;
+    terminal.wait_until(|screen| screen.contains("Block Code Points"))?;
+    terminal.send(Key::Enter)?;
+    terminal.wait_until(|screen| {
+        screen.row_text(0).contains("Inspector") && screen.contains("LEFTWARDS ARROW")
+    })?;
+    terminal.send(Key::Char('b'))?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).trim_start().starts_with("Blocks")
+            && footer_contains(screen, &["f Filter"])
+    })?;
+    terminal.send(Key::Esc)?;
+    terminal.wait_until(|screen| screen.row_text(0).contains("Inspector"))?;
+    terminal.send(Key::Char('s'))?;
+    terminal.wait_until(|screen| screen.contains("Search by name or alias"))?;
+    terminal.send(Key::Esc)?;
+    terminal.wait_until(|screen| screen.row_text(0).contains("Inspector"))?;
+    quit(&mut terminal)?;
+    Ok(())
+}
+
+#[test]
 fn backs_out_of_a_block_table_without_changing_the_inspected_code_point() -> termlens::Result<()> {
     let mut terminal = spawn("off")?;
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
