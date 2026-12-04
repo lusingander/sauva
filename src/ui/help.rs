@@ -671,11 +671,11 @@ fn short_help_items(context: Context, has_inspector_parent: bool) -> Vec<ShortHe
             short(&[C::Quit], "Quit", 2),
         ],
         Context::BrowseBlock => vec![
-            short(&[C::OpenFilter], "Filter", 0),
             short(&[C::MoveUp, C::MoveDown], "Move", 1),
             short(&[C::PageUp, C::PageDown], "Jump", 3),
             short(&[C::First, C::Last], "Ends", 3),
             short(&[C::Activate], "Points", 1),
+            short(&[C::OpenFilter], "Filter", 0),
             short(&[C::Back], "Back", 1),
             short(&[C::Close], "Close", 0),
             short(&[C::Quit], "Quit", 2),
