@@ -1118,25 +1118,33 @@ mod tests {
     }
 
     #[test]
-    fn search_matches_remain_visible_on_selected_and_unselected_rows() {
+    fn matches_remain_visible_on_selected_and_unselected_rows() {
         let color_theme = test_color_theme();
-        let (width, height) = STANDARD_SIZE;
-        let buffer = render_to_buffer(
-            &fixtures::search_name_results(),
-            width,
-            height,
-            &color_theme,
-        );
-
-        assert!(buffer.content.iter().any(|cell| {
-            cell.fg == color_theme.selection.fg && cell.bg == color_theme.selection.bg
-        }));
-        assert!(
-            buffer
-                .content
-                .iter()
-                .any(|cell| { cell.fg == color_theme.r#match && cell.bg == color_theme.bg })
-        );
+        for (width, height) in [MINIMUM_SIZE, STANDARD_SIZE, WIDE_SIZE] {
+            for state in [
+                fixtures::search_name_results(),
+                fixtures::browse_block_filter(" \tLaTiN \t"),
+            ] {
+                let buffer = render_to_buffer(&state, width, height, &color_theme);
+                assert!(buffer.content.iter().any(|cell| {
+                    cell.fg == color_theme.selection.fg
+                        && cell.bg == color_theme.selection.bg
+                        && cell.modifier.contains(Modifier::BOLD)
+                }));
+                assert!(buffer.content.iter().any(|cell| {
+                    cell.fg == color_theme.r#match
+                        && cell.bg == color_theme.bg
+                        && cell.modifier.contains(Modifier::BOLD)
+                }));
+                assert!(
+                    !buffer
+                        .cell((3, 5))
+                        .unwrap()
+                        .modifier
+                        .contains(Modifier::BOLD)
+                );
+            }
+        }
     }
 
     #[test]

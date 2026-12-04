@@ -12,6 +12,7 @@ use crate::{
     ui::{
         key_value::{self, KeyValue},
         layout::{self, browser},
+        matched_spans,
         scrollbar::{self, ViewportScrollbar},
         selectable_list_line, selection_preview,
         settings::UiSettings,
@@ -124,6 +125,11 @@ fn render_block_navigator(
     color_theme: &ColorTheme,
 ) {
     let selected = browse.selected_block();
+    let query = browse.block_filter().map(|input| {
+        input
+            .value()
+            .trim_matches(|character: char| character.is_ascii_whitespace())
+    });
     let count = browse.block_filter().map(|_| {
         format!(
             "{} / {}",
@@ -146,13 +152,18 @@ fn render_block_navigator(
                     .block_item(index)
                     .expect("the viewport contains valid blocks");
                 let is_selected = Some(item) == selected;
+                let mut spans = vec![Span::raw(format!(
+                    "{:06X}–{:06X}  ",
+                    item.start().value(),
+                    item.end().value(),
+                ))];
+                spans.extend(matched_spans(
+                    item.name(),
+                    query,
+                    color_theme.match_style(is_selected),
+                ));
                 selectable_list_line(
-                    Line::from(format!(
-                        "{:06X}–{:06X}  {}",
-                        item.start().value(),
-                        item.end().value(),
-                        item.name()
-                    )),
+                    Line::from(spans),
                     is_selected,
                     content.width,
                     color_theme.selection,

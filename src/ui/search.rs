@@ -10,7 +10,7 @@ use crate::{
     app::AppState,
     search::{SearchDirectMatchKind, SearchOutcome, SearchResult},
     ui::{
-        layout, padded_line_content_width,
+        layout, matched_spans, padded_line_content_width,
         scrollbar::{self, ViewportScrollbar},
         selectable_list_line, selection_preview,
         settings::UiSettings,
@@ -194,7 +194,7 @@ fn result_line(
     }
     if let Some(alias_match) = result.preferred_alias_match() {
         let alias = alias_match.alias();
-        spans.extend(name_spans(alias.name(), name_query, match_style));
+        spans.extend(matched_spans(alias.name(), name_query, match_style));
         let annotation = format!(" · {} alias", alias.kind().label());
         if Line::from(spans.clone()).width() + Line::from(annotation.as_str()).width()
             <= usize::from(content_width)
@@ -209,7 +209,7 @@ fn result_line(
             ));
         }
     } else {
-        spans.extend(name_spans(
+        spans.extend(matched_spans(
             UnicodeDatabase::primary_name_or_fallback(code_point),
             result.name_match().and(name_query),
             match_style,
@@ -225,26 +225,6 @@ fn match_span(text: String, matched: bool, style: Style) -> Span<'static> {
     } else {
         Span::raw(text)
     }
-}
-
-fn name_spans(name: &str, query: Option<&str>, style: Style) -> Vec<Span<'static>> {
-    let Some(query) = query else {
-        return vec![Span::raw(name.to_owned())];
-    };
-
-    let mut spans = Vec::new();
-    let mut previous_end = 0;
-    for (start, matched) in name.match_indices(query) {
-        if previous_end < start {
-            spans.push(Span::raw(name[previous_end..start].to_owned()));
-        }
-        spans.push(Span::styled(matched.to_owned(), style));
-        previous_end = start + matched.len();
-    }
-    if previous_end < name.len() {
-        spans.push(Span::raw(name[previous_end..].to_owned()));
-    }
-    spans
 }
 
 fn render_empty_preview(frame: &mut Frame, area: Rect, color_theme: &ColorTheme) {
@@ -336,19 +316,6 @@ mod tests {
             .collect::<Vec<_>>();
 
         assert_eq!(highlighted, ["·", "<DEFAULT IGNORABLE>"]);
-    }
-
-    #[test]
-    fn highlights_every_occurrence_in_a_primary_name() {
-        let color_theme = ColorTheme::default();
-        let spans = name_spans("FACE TO FACE", Some("FACE"), color_theme.match_style(false));
-        let highlighted = spans
-            .iter()
-            .filter(|span| span.style == color_theme.match_style(false))
-            .map(|span| span.content.as_ref())
-            .collect::<Vec<_>>();
-
-        assert_eq!(highlighted, ["FACE", "FACE"]);
     }
 
     #[test]
