@@ -56,6 +56,32 @@ Sleep 100ms
 Type "q"
 Sleep 100ms
 
+# Block name filter.
+
+Type@1ms "./target/release/sauva --graphics iterm2 U+0180"
+Enter
+Sleep 1s
+
+Show
+
+Type "b"
+Sleep 300ms
+Type "/"
+Type@100ms "latin"
+Sleep 300ms
+
+Screenshot "./img/block-filter.png"
+Sleep 100ms
+
+Hide
+
+Escape
+Sleep 100ms
+Escape
+Sleep 100ms
+Type "q"
+Sleep 100ms
+
 # Inspector copy: show a single-code-point Rust string literal.
 
 Type@1ms "./target/release/sauva --graphics iterm2 U+1F600"
