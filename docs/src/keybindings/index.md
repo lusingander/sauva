@@ -185,6 +185,25 @@ Contexts: `browse_plane`, `browse_range`, and `browse_block`.
 | `page_up` | <kbd>Ctrl-U</kbd> | Move backward by a large step |
 | `page_down` | <kbd>Ctrl-D</kbd> | Move forward by a large step |
 
+`browse_block` also supports:
+
+| Command | Keys | Action |
+| --- | --- | --- |
+| `filter` | <kbd>/</kbd> | Filter blocks by name |
+
+## Browse Block Filter
+
+Context: `browse_block_filter`.
+
+| Command | Keys | Action |
+| --- | --- | --- |
+| `move_up` | <kbd>Up</kbd>, <kbd>Ctrl-P</kbd> | Select the previous block |
+| `move_down` | <kbd>Down</kbd>, <kbd>Ctrl-N</kbd> | Select the next block |
+| `activate` | <kbd>Enter</kbd> | Open code points in the selected block |
+| `close` | <kbd>Esc</kbd> | Close the filter |
+
+Character keys edit the filter query, as in [Search](#search).
+
 ## Browse Code Points
 
 Context: `browse_code_points`.

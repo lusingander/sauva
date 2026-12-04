@@ -253,7 +253,7 @@
       "type": "object",
       "properties": {
         "input_cursor": {
-          "description": "Cursor shown in the search input. Text mode inserts a visible one-cell character at the input position; runtime validation checks its terminal width.",
+          "description": "Cursor shown in search and block filter inputs. Text mode inserts a visible one-cell character at the input position; runtime validation checks its terminal width.",
           "oneOf": [
             {
               "const": "native"
