@@ -1021,7 +1021,7 @@ mod tests {
         assert!(state.is_running());
         assert_eq!(state.selected().value(), 0x0041);
         assert_eq!(state.inspector().offset(), 0);
-        assert_eq!(state.browse(), None);
+        assert!(state.browse().is_none());
         assert!(state.search().is_none());
         assert!(!state.help().is_open());
         assert_eq!(

@@ -1,3 +1,5 @@
+use tui_input::{Input, InputRequest};
+
 use crate::{
     unicode::{CodePoint, Plane, UnicodeBlock, UnicodeDatabase, plane::PlaneRange},
     viewport::ListViewport,
@@ -35,17 +37,26 @@ pub enum BrowseTarget {
     Inspector,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct BrowseState {
     entry_level: BrowseLevel,
     level: BrowseLevel,
     cursor: CodePoint,
     block_index: usize,
+    block_filter: Option<BlockFilter>,
     table_source: TableSource,
     plane_viewport: ListViewport,
     range_viewport: ListViewport,
     block_viewport: ListViewport,
     table_viewport: ListViewport,
+}
+
+#[derive(Debug, Clone)]
+struct BlockFilter {
+    input: Input,
+    blocks: Vec<UnicodeBlock>,
+    original_cursor: CodePoint,
+    viewport: ListViewport,
 }
 
 impl BrowseState {
@@ -61,6 +72,7 @@ impl BrowseState {
                 cursor
             },
             block_index: block.index(),
+            block_filter: None,
             table_source: TableSource::Range,
             plane_viewport: ListViewport::default(),
             range_viewport: ListViewport::default(),
@@ -69,21 +81,26 @@ impl BrowseState {
         }
     }
 
-    pub const fn level(self) -> BrowseLevel {
+    pub const fn level(&self) -> BrowseLevel {
         self.level
     }
 
-    pub const fn cursor(self) -> CodePoint {
+    pub const fn cursor(&self) -> CodePoint {
         self.cursor
     }
 
-    pub fn selected_block(self) -> Option<UnicodeBlock> {
+    pub fn selected_block(&self) -> Option<UnicodeBlock> {
+        if self.level == BrowseLevel::Block && self.block_filter.is_some() {
+            return self
+                .block_selected_index()
+                .and_then(|index| self.block_item(index));
+        }
         (self.level == BrowseLevel::Block || self.table_source == TableSource::Block)
             .then(|| UnicodeDatabase::block(self.block_index))
             .flatten()
     }
 
-    pub fn table_page(self) -> Option<(CodePoint, CodePoint)> {
+    pub fn table_page(&self) -> Option<(CodePoint, CodePoint)> {
         (self.level == BrowseLevel::CodePointTable).then(|| match self.table_source {
             TableSource::Range => {
                 let range = PlaneRange::for_code_point(self.cursor);
@@ -99,8 +116,84 @@ impl BrowseState {
         })
     }
 
-    pub fn is_block_table(self) -> bool {
+    pub fn is_block_table(&self) -> bool {
         self.level == BrowseLevel::CodePointTable && self.table_source == TableSource::Block
+    }
+
+    pub fn block_filter(&self) -> Option<&Input> {
+        self.block_filter.as_ref().map(|filter| &filter.input)
+    }
+
+    pub fn block_count(&self) -> usize {
+        self.block_filter.as_ref().map_or_else(
+            || UnicodeDatabase::blocks().len(),
+            |filter| filter.blocks.len(),
+        )
+    }
+
+    pub fn block_item(&self, index: usize) -> Option<UnicodeBlock> {
+        match &self.block_filter {
+            Some(filter) => filter.blocks.get(index).copied(),
+            None => UnicodeDatabase::block(index),
+        }
+    }
+
+    pub fn open_block_filter(&mut self) {
+        if self.level != BrowseLevel::Block || self.block_filter.is_some() {
+            return;
+        }
+        self.block_filter = Some(BlockFilter {
+            input: Input::default(),
+            blocks: UnicodeDatabase::blocks().collect(),
+            original_cursor: self.cursor,
+            viewport: ListViewport::default(),
+        });
+    }
+
+    pub fn close_block_filter(&mut self) {
+        if self.level != BrowseLevel::Block {
+            return;
+        }
+        if let Some(filter) = self.block_filter.take() {
+            self.cursor = filter.original_cursor;
+            self.block_index = UnicodeDatabase::block_containing(self.cursor)
+                .expect("the original cursor belongs to a block")
+                .index();
+            self.ensure_current_item_visible();
+        }
+    }
+
+    pub fn edit_block_filter(&mut self, request: InputRequest) {
+        if self.level != BrowseLevel::Block {
+            return;
+        }
+        let selected = self.selected_block();
+        let Some(filter) = self.block_filter.as_mut() else {
+            return;
+        };
+        if !filter
+            .input
+            .handle(request)
+            .is_some_and(|change| change.value)
+        {
+            return;
+        }
+        let query = filter
+            .input
+            .value()
+            .trim_matches(|character: char| character.is_ascii_whitespace())
+            .to_ascii_lowercase();
+        filter.blocks = UnicodeDatabase::blocks()
+            .filter(|block| block.name().to_ascii_lowercase().contains(&query))
+            .collect();
+        let selected = selected.filter(|block| filter.blocks.contains(block));
+        if selected.is_none()
+            && let Some(block) = filter.blocks.first()
+        {
+            self.block_index = block.index();
+            self.cursor = block.start();
+        }
+        self.ensure_current_item_visible();
     }
 
     pub fn resize_list_viewports(&mut self, height: usize) {
@@ -114,8 +207,22 @@ impl BrowseState {
             usize::from(PlaneRange::for_code_point(self.cursor).index()),
             PlaneRange::COUNT_PER_PLANE,
         );
+        let original_index = self
+            .block_filter
+            .as_ref()
+            .map_or(self.block_index, |filter| {
+                UnicodeDatabase::block_containing(filter.original_cursor)
+                    .expect("the original cursor belongs to a block")
+                    .index()
+            });
         self.block_viewport
-            .resize(height, self.block_index, UnicodeDatabase::blocks().len());
+            .resize(height, original_index, UnicodeDatabase::blocks().len());
+        let selected = self.block_selected_index().unwrap_or(0);
+        if let Some(filter) = self.block_filter.as_mut() {
+            filter
+                .viewport
+                .resize(height.saturating_sub(2), selected, filter.blocks.len());
+        }
         let table_rows = self.table_row_count();
         self.table_viewport
             .resize(height.saturating_sub(1), self.table_row(), table_rows);
@@ -128,10 +235,12 @@ impl BrowseState {
                 self.range_viewport
                     .visible_range(PlaneRange::COUNT_PER_PLANE),
             ),
-            BrowseLevel::Block => Some(
-                self.block_viewport
+            BrowseLevel::Block => Some(match &self.block_filter {
+                Some(filter) => filter.viewport.visible_range(filter.blocks.len()),
+                None => self
+                    .block_viewport
                     .visible_range(UnicodeDatabase::blocks().len()),
-            ),
+            }),
             BrowseLevel::CodePointTable => None,
         }
     }
@@ -153,6 +262,9 @@ impl BrowseState {
                 self.ensure_current_item_visible();
             }
             BrowseLevel::Block => {
+                if self.selected_block().is_none() {
+                    return BrowseTarget::Browser;
+                }
                 self.table_source = TableSource::Block;
                 self.level = BrowseLevel::CodePointTable;
                 self.ensure_current_item_visible();
@@ -215,9 +327,17 @@ impl BrowseState {
                 usize::from(PlaneRange::for_code_point(self.cursor).index()),
                 PlaneRange::COUNT_PER_PLANE,
             ),
-            BrowseLevel::Block => self
-                .block_viewport
-                .ensure_visible(self.block_index, UnicodeDatabase::blocks().len()),
+            BrowseLevel::Block => {
+                let selected = self.block_selected_index().unwrap_or(0);
+                match self.block_filter.as_mut() {
+                    Some(filter) => filter
+                        .viewport
+                        .ensure_visible(selected, filter.blocks.len()),
+                    None => self
+                        .block_viewport
+                        .ensure_visible(selected, UnicodeDatabase::blocks().len()),
+                }
+            }
             BrowseLevel::CodePointTable => {
                 self.table_viewport
                     .ensure_visible(self.table_row(), self.table_row_count());
@@ -225,17 +345,17 @@ impl BrowseState {
         }
     }
 
-    fn block(self) -> UnicodeBlock {
+    fn block(&self) -> UnicodeBlock {
         UnicodeDatabase::block(self.block_index).expect("browser block index is valid")
     }
 
-    fn table_row_count(self) -> usize {
+    fn table_row_count(&self) -> usize {
         self.table_page().map_or(16, |(start, end)| {
             ((end.value() - start.value() + 1) / 16) as usize
         })
     }
 
-    fn table_row(self) -> usize {
+    fn table_row(&self) -> usize {
         self.table_page()
             .map_or(usize::from(table_row(self.cursor)), |(start, _)| {
                 ((self.cursor.value() - start.value()) / 16) as usize
@@ -243,21 +363,37 @@ impl BrowseState {
     }
 
     fn move_block(&mut self, movement: BrowseMove) -> CodePoint {
-        let last = UnicodeDatabase::blocks().len() - 1;
+        let Some(selected) = self.block_selected_index() else {
+            return self.cursor;
+        };
+        let last = self.block_count() - 1;
         let target = match movement {
-            BrowseMove::Up => self.block_index.saturating_sub(1),
-            BrowseMove::Down => self.block_index.saturating_add(1).min(last),
-            BrowseMove::LargeBackward => self.block_index.saturating_sub(16),
-            BrowseMove::LargeForward => self.block_index.saturating_add(16).min(last),
+            BrowseMove::Up => selected.saturating_sub(1),
+            BrowseMove::Down => selected.saturating_add(1).min(last),
+            BrowseMove::LargeBackward => selected.saturating_sub(16),
+            BrowseMove::LargeForward => selected.saturating_add(16).min(last),
             BrowseMove::First => 0,
             BrowseMove::Last => last,
-            _ => self.block_index,
+            _ => selected,
         };
-        if target == self.block_index {
+        if target == selected {
             return self.cursor;
         }
-        self.block_index = target;
+        self.block_index = self
+            .block_item(target)
+            .expect("the target block exists")
+            .index();
         self.block().start()
+    }
+
+    fn block_selected_index(&self) -> Option<usize> {
+        match &self.block_filter {
+            Some(filter) => filter
+                .blocks
+                .iter()
+                .position(|block| block.index() == self.block_index),
+            None => Some(self.block_index),
+        }
     }
 }
 
@@ -547,6 +683,153 @@ mod tests {
         );
         assert!(state.move_cursor(BrowseMove::First));
         assert_eq!(state.selected_block().unwrap().name(), "Basic Latin");
+    }
+
+    #[test]
+    fn block_filter_matches_names_case_insensitively_in_code_point_order() {
+        let mut state = browse_state_at(BrowseLevel::Block, 0x2192);
+        state.open_block_filter();
+        edit_filter(&mut state, "  LaTiN  ");
+
+        let blocks = (0..state.block_count())
+            .map(|index| state.block_item(index).unwrap())
+            .collect::<Vec<_>>();
+        assert!(!blocks.is_empty());
+        assert!(
+            blocks
+                .iter()
+                .all(|block| block.name().to_ascii_lowercase().contains("latin"))
+        );
+        assert!(
+            blocks
+                .windows(2)
+                .all(|pair| pair[0].start() < pair[1].start())
+        );
+        assert_eq!(state.selected_block().unwrap().name(), "Basic Latin");
+        assert_eq!(state.cursor().value(), 0);
+
+        edit_filter(&mut state, "U+0000");
+        assert_eq!(state.block_count(), 0);
+        edit_filter(&mut state, "000000");
+        assert_eq!(state.block_count(), 0);
+        edit_filter(&mut state, "  ");
+        assert_eq!(state.block_count(), UnicodeDatabase::blocks().len());
+    }
+
+    #[test]
+    fn block_filter_keeps_matching_selection_and_restores_the_original_list() {
+        let mut state = browse_state_at(BrowseLevel::Block, 0x2192);
+        state.resize_list_viewports(5);
+        let original_viewport = state.visible_list_items();
+        state.open_block_filter();
+        state.resize_list_viewports(5);
+        edit_filter(&mut state, "arrow");
+        assert_eq!(state.cursor().value(), 0x2192);
+        state.move_cursor(BrowseMove::Down);
+        let selected = state.selected_block();
+        edit_filter(&mut state, "arrows");
+        assert_eq!(state.selected_block(), selected);
+
+        state.close_block_filter();
+        assert!(state.block_filter().is_none());
+        assert_eq!(state.cursor().value(), 0x2192);
+        assert_eq!(state.visible_list_items(), original_viewport);
+        assert_eq!(state.block_count(), UnicodeDatabase::blocks().len());
+    }
+
+    #[test]
+    fn block_filter_with_no_matches_cannot_move_or_open_a_block_and_can_be_edited() {
+        let mut state = browse_state_at(BrowseLevel::Block, 0x2192);
+        state.open_block_filter();
+        edit_filter(&mut state, "not a block");
+        state.resize_list_viewports(10);
+        assert_eq!(state.selected_block(), None);
+        assert_eq!(state.visible_list_items(), Some(0..0));
+        for movement in [
+            BrowseMove::Up,
+            BrowseMove::Down,
+            BrowseMove::First,
+            BrowseMove::Last,
+        ] {
+            assert!(!state.move_cursor(movement));
+        }
+        assert_eq!(state.advance(), BrowseTarget::Browser);
+        assert_eq!(state.level(), BrowseLevel::Block);
+
+        edit_filter(&mut state, "latin");
+        assert_eq!(state.selected_block().unwrap().name(), "Basic Latin");
+        state.move_cursor(BrowseMove::Down);
+        assert_eq!(state.selected_block().unwrap().name(), "Latin-1 Supplement");
+    }
+
+    #[test]
+    fn block_filter_scrolls_within_matches_and_survives_the_code_point_table() {
+        let mut state = browse_state_at(BrowseLevel::Block, 0x41);
+        state.open_block_filter();
+        edit_filter(&mut state, "latin");
+        state.resize_list_viewports(5);
+        for _ in 0..3 {
+            state.move_cursor(BrowseMove::Down);
+        }
+        assert_eq!(state.visible_list_items(), Some(1..4));
+        let selected = state.selected_block();
+        state.advance();
+        state.move_cursor(BrowseMove::Right);
+        state.resize_list_viewports(4);
+        assert!(state.is_block_table());
+        state.close_block_filter();
+        assert!(state.block_filter().is_some());
+        assert_eq!(state.back(), BrowseTarget::Browser);
+        assert_eq!(state.selected_block(), selected);
+        assert_eq!(state.block_filter().unwrap().value(), "latin");
+        assert_eq!(state.visible_list_items(), Some(2..4));
+        state.move_cursor(BrowseMove::Last);
+        assert_eq!(state.visible_list_items().unwrap().end, state.block_count());
+        assert!(!state.move_cursor(BrowseMove::Down));
+        state.move_cursor(BrowseMove::First);
+        assert_eq!(state.visible_list_items(), Some(0..2));
+    }
+
+    #[test]
+    fn block_filter_cancellation_after_resize_restores_a_visible_original_selection() {
+        let mut state = browse_state_at(BrowseLevel::Block, 0x2192);
+        state.resize_list_viewports(20);
+        state.open_block_filter();
+        edit_filter(&mut state, "latin");
+        state.resize_list_viewports(3);
+        state.close_block_filter();
+        let visible = state.visible_list_items().unwrap();
+        assert_eq!(visible.len(), 3);
+        assert!(visible.contains(&state.selected_block().unwrap().index()));
+        assert_eq!(state.cursor().value(), 0x2192);
+    }
+
+    #[test]
+    fn block_filter_only_opens_at_the_block_level_and_does_not_restart() {
+        for level in [
+            BrowseLevel::Plane,
+            BrowseLevel::Range,
+            BrowseLevel::CodePointTable,
+        ] {
+            let mut state = browse_state_at(level, 0x41);
+            state.open_block_filter();
+            assert!(state.block_filter().is_none());
+        }
+        let mut state = browse_state_at(BrowseLevel::Block, 0x41);
+        state.open_block_filter();
+        edit_filter(&mut state, "latin");
+        state.open_block_filter();
+        assert_eq!(state.block_filter().unwrap().value(), "latin");
+        state.close_block_filter();
+        state.open_block_filter();
+        assert_eq!(state.block_filter().unwrap().value(), "");
+    }
+
+    fn edit_filter(state: &mut BrowseState, query: &str) {
+        state.edit_block_filter(InputRequest::DeleteLine);
+        for character in query.chars() {
+            state.edit_block_filter(InputRequest::InsertChar(character));
+        }
     }
 
     #[test]
