@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use tui_input::backend::crossterm::to_input_request;
 use umbra::optional;
 
-const ALL_COMMANDS: [Command; 35] = [
+const ALL_COMMANDS: [Command; 36] = [
     Command::Quit,
     Command::Help,
     Command::Close,
@@ -29,6 +29,7 @@ const ALL_COMMANDS: [Command; 35] = [
     Command::CopyReferenceUrl,
     Command::OpenCopyDialog,
     Command::OpenSearch,
+    Command::OpenFilter,
     Command::OpenBookmarks,
     Command::ToggleBookmark,
     Command::SwitchSort,
@@ -58,6 +59,7 @@ pub enum Context {
     BrowsePlane,
     BrowseRange,
     BrowseBlock,
+    BrowseBlockFilter,
     BrowseCodePoints,
     Help,
 }
@@ -77,6 +79,7 @@ impl Context {
             Self::BrowsePlane => "browse_plane",
             Self::BrowseRange => "browse_range",
             Self::BrowseBlock => "browse_block",
+            Self::BrowseBlockFilter => "browse_block_filter",
             Self::BrowseCodePoints => "browse_code_points",
             Self::Help => "help",
         }
@@ -107,6 +110,7 @@ pub enum Command {
     ToggleProperties,
     OpenCopyDialog,
     OpenSearch,
+    OpenFilter,
     OpenBookmarks,
     ToggleBookmark,
     SwitchSort,
@@ -167,6 +171,7 @@ impl Command {
             Self::ToggleProperties => "toggle_properties",
             Self::OpenCopyDialog => "open_copy_dialog",
             Self::OpenSearch => "search",
+            Self::OpenFilter => "filter",
             Self::OpenBookmarks => "bookmarks",
             Self::ToggleBookmark => "toggle_bookmark",
             Self::SwitchSort => "switch_sort",
@@ -355,6 +360,9 @@ pub struct Keybindings {
     browse_block: BrowseBlockKeybindings,
     #[garde(dive)]
     #[nested]
+    browse_block_filter: BrowseBlockFilterKeybindings,
+    #[garde(dive)]
+    #[nested]
     browse_code_points: BrowseCodePointsKeybindings,
     #[garde(dive)]
     #[nested]
@@ -376,6 +384,7 @@ impl Keybindings {
         self.browse_plane.append_bindings(&mut bindings);
         self.browse_range.append_bindings(&mut bindings);
         self.browse_block.append_bindings(&mut bindings);
+        self.browse_block_filter.append_bindings(&mut bindings);
         self.browse_code_points.append_bindings(&mut bindings);
         self.help.append_bindings(&mut bindings);
         bindings
@@ -546,6 +555,7 @@ keybinding_context!(BrowseRangeKeybindings, Context::BrowseRange, {
 });
 
 keybinding_context!(BrowseBlockKeybindings, Context::BrowseBlock, {
+    filter => (Command::OpenFilter, ["/"]),
     quit => (Command::Quit, ["q"]),
     close => (Command::Close, ["esc"]),
     back => (Command::Back, ["backspace"]),
@@ -556,6 +566,13 @@ keybinding_context!(BrowseBlockKeybindings, Context::BrowseBlock, {
     first => (Command::First, ["g"]),
     last => (Command::Last, ["G"]),
     activate => (Command::Activate, ["enter"]),
+});
+
+keybinding_context!(BrowseBlockFilterKeybindings, Context::BrowseBlockFilter, {
+    move_up => (Command::MoveUp, ["up", "ctrl-p"]),
+    move_down => (Command::MoveDown, ["down", "ctrl-n"]),
+    activate => (Command::Activate, ["enter"]),
+    close => (Command::Close, ["esc"]),
 });
 
 #[rustfmt::skip]
@@ -628,7 +645,7 @@ pub enum KeybindingError {
         global_command: Command,
         key: String,
     },
-    SearchInputConflict {
+    TextInputConflict {
         context: Context,
         command: Command,
         key: String,
@@ -684,13 +701,13 @@ impl fmt::Display for KeybindingError {
                 command.config_name(),
                 global_command.config_name()
             ),
-            Self::SearchInputConflict {
+            Self::TextInputConflict {
                 context,
                 command,
                 key,
             } => write!(
                 formatter,
-                "key `{key}` for keybindings.{}.{} is reserved for search input",
+                "key `{key}` for keybindings.{}.{} is reserved for text input",
                 context.config_name(),
                 command.config_name()
             ),
@@ -821,7 +838,7 @@ impl ResolvedKeymap {
             keymap.add_binding(binding)?;
         }
         keymap.validate_global_conflicts()?;
-        keymap.validate_search_input_conflicts()?;
+        keymap.validate_text_input_conflicts()?;
         Ok(keymap)
     }
 
@@ -880,6 +897,7 @@ impl ResolvedKeymap {
             Context::BrowsePlane,
             Context::BrowseRange,
             Context::BrowseBlock,
+            Context::BrowseBlockFilter,
             Context::BrowseCodePoints,
             Context::Help,
         ] {
@@ -901,12 +919,12 @@ impl ResolvedKeymap {
         Ok(())
     }
 
-    fn validate_search_input_conflicts(&self) -> Result<(), KeybindingError> {
-        for context in [Context::Global, Context::Search] {
+    fn validate_text_input_conflicts(&self) -> Result<(), KeybindingError> {
+        for context in [Context::Global, Context::Search, Context::BrowseBlockFilter] {
             for command in ALL_COMMANDS {
                 for key in self.keys_for(context, command) {
                     if to_input_request(&key.as_press_event()).is_some() {
-                        return Err(KeybindingError::SearchInputConflict {
+                        return Err(KeybindingError::TextInputConflict {
                             context,
                             command,
                             key: format_key(*key, KeyLabelStyle::Full),
@@ -971,6 +989,58 @@ fn named(code: KeyCode) -> KeyChord {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn block_filter_bindings_are_independent_and_validated() {
+        let keymap = configured(
+            r#"
+            [inspector]
+            search = ['s']
+            [browse_block]
+            filter = ['f']
+            [browse_block_filter]
+            move_down = ['ctrl-j']
+            activate = ['f3']
+        "#,
+        )
+        .unwrap();
+        assert_eq!(
+            keymap.resolve(Context::Inspector, plain('s')),
+            Some(Command::OpenSearch)
+        );
+        assert_eq!(keymap.resolve(Context::Inspector, plain('/')), None);
+        assert_eq!(keymap.resolve(Context::BrowseBlock, plain('/')), None);
+        assert_eq!(
+            keymap.resolve(Context::BrowseBlock, plain('f')),
+            Some(Command::OpenFilter)
+        );
+        assert_eq!(
+            keymap.resolve(Context::BrowseBlockFilter, ctrl('j')),
+            Some(Command::MoveDown)
+        );
+        assert_eq!(
+            keymap.resolve(Context::BrowseBlockFilter, named(KeyCode::F(3))),
+            Some(Command::Activate)
+        );
+        assert_eq!(keymap.resolve(Context::BrowseBlockFilter, plain('f')), None);
+
+        let error = configured(
+            r#"
+            [global]
+            help = ['f3']
+            [browse_block_filter]
+            activate = ['f3']
+        "#,
+        )
+        .unwrap_err();
+        assert!(matches!(
+            error,
+            KeybindingError::GlobalConflict {
+                context: Context::BrowseBlockFilter,
+                ..
+            }
+        ));
+    }
+
     #[test]
     fn property_bindings_are_customizable_and_checked_against_global_keys() {
         let keymap = configured(
@@ -1458,7 +1528,7 @@ mod tests {
     }
 
     #[test]
-    fn keys_used_by_search_input_are_rejected_in_search_and_global() {
+    fn keys_used_by_text_input_are_rejected_in_input_contexts_and_global() {
         for source in [
             r#"
                 [search]
@@ -1468,10 +1538,18 @@ mod tests {
                 [global]
                 help = ["delete"]
             "#,
+            r#"
+                [browse_block_filter]
+                move_down = ["j"]
+            "#,
+            r#"
+                [browse_block_filter]
+                close = ["backspace"]
+            "#,
         ] {
             assert!(matches!(
                 configured(source).unwrap_err(),
-                KeybindingError::SearchInputConflict { .. }
+                KeybindingError::TextInputConflict { .. }
             ));
         }
     }

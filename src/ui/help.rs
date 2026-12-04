@@ -255,7 +255,7 @@ fn document(
         .flatten()
         .collect::<Vec<_>>();
 
-    if context == Context::Search {
+    if matches!(context, Context::Search | Context::BrowseBlockFilter) {
         lines.push(Line::default());
         lines.extend(wrap_plain_text(
             "Type normally to edit the query; command keys take precedence.",
@@ -516,6 +516,7 @@ fn help_items(context: Context, has_inspector_parent: bool) -> Vec<HelpItem> {
             item(C::Quit, "Quit"),
         ],
         Context::BrowseBlock => vec![
+            item(C::OpenFilter, "Filter blocks by name"),
             item(C::MoveUp, "Select the previous block"),
             item(C::MoveDown, "Select the next block"),
             item(C::PageUp, "Move backward by a large step"),
@@ -526,6 +527,12 @@ fn help_items(context: Context, has_inspector_parent: bool) -> Vec<HelpItem> {
             item(C::Back, "Return to Inspector"),
             item(C::Close, "Cancel browse"),
             item(C::Quit, "Quit"),
+        ],
+        Context::BrowseBlockFilter => vec![
+            item(C::MoveUp, "Select the previous block"),
+            item(C::MoveDown, "Select the next block"),
+            item(C::Activate, "Open code points in the selected block"),
+            item(C::Close, "Cancel the filter and restore the block list"),
         ],
         Context::BrowseCodePoints => vec![
             item(C::MoveLeft, "Move to the code point on the left"),
@@ -664,12 +671,19 @@ fn short_help_items(context: Context, has_inspector_parent: bool) -> Vec<ShortHe
             short(&[C::Quit], "Quit", 2),
         ],
         Context::BrowseBlock => vec![
+            short(&[C::OpenFilter], "Filter", 0),
             short(&[C::MoveUp, C::MoveDown], "Move", 1),
             short(&[C::PageUp, C::PageDown], "Jump", 3),
             short(&[C::First, C::Last], "Ends", 3),
             short(&[C::Activate], "Points", 1),
             short(&[C::Back], "Back", 1),
             short(&[C::Close], "Close", 0),
+            short(&[C::Quit], "Quit", 2),
+        ],
+        Context::BrowseBlockFilter => vec![
+            short(&[C::MoveUp, C::MoveDown], "Move", 1),
+            short(&[C::Activate], "Points", 1),
+            short(&[C::Close], "Cancel", 0),
             short(&[C::Quit], "Quit", 2),
         ],
         Context::BrowseCodePoints => vec![
@@ -776,6 +790,7 @@ pub fn context_label(context: Context) -> &'static str {
         Context::BrowsePlane => "Browse Planes",
         Context::BrowseRange => "Browse Ranges",
         Context::BrowseBlock => "Browse Blocks",
+        Context::BrowseBlockFilter => "Filter Blocks",
         Context::BrowseCodePoints => "Browse Code Points",
         Context::Help => "Help",
     }

@@ -55,9 +55,13 @@ pub fn action_for_key(state: &AppState, key: KeyEvent, keymap: &ResolvedKeymap) 
         return action_for_command(context, command);
     }
 
-    if !state.help().is_open() && state.view() == View::Search {
-        return to_input_request(&ratatui::crossterm::event::Event::Key(key))
-            .map(Action::EditSearch);
+    if !state.help().is_open() {
+        let request = to_input_request(&ratatui::crossterm::event::Event::Key(key));
+        return match base_context {
+            Context::Search => request.map(Action::EditSearch),
+            Context::BrowseBlockFilter => request.map(Action::EditBlockFilter),
+            _ => None,
+        };
     }
 
     None
@@ -86,16 +90,18 @@ pub fn view_context_for_state(state: &AppState) -> Context {
             }
         }
         View::Normalization => Context::Normalization,
-        View::Browser => match state
-            .browse()
-            .expect("the browser view always has browse state")
-            .level()
-        {
-            BrowseLevel::Plane => Context::BrowsePlane,
-            BrowseLevel::Range => Context::BrowseRange,
-            BrowseLevel::Block => Context::BrowseBlock,
-            BrowseLevel::CodePointTable => Context::BrowseCodePoints,
-        },
+        View::Browser => {
+            let browse = state
+                .browse()
+                .expect("the browser view always has browse state");
+            match browse.level() {
+                BrowseLevel::Plane => Context::BrowsePlane,
+                BrowseLevel::Range => Context::BrowseRange,
+                BrowseLevel::Block if browse.block_filter().is_some() => Context::BrowseBlockFilter,
+                BrowseLevel::Block => Context::BrowseBlock,
+                BrowseLevel::CodePointTable => Context::BrowseCodePoints,
+            }
+        }
     }
 }
 
@@ -145,6 +151,11 @@ fn action_for_command(context: Context, command: Command) -> Option<Action> {
         (X::Inspector, C::CopyValue) => Some(Action::CopyInspectorValue),
         (X::Inspector, C::ToggleProperties) => Some(Action::ToggleInspectorProperties),
         (X::Inspector, C::OpenSearch) => Some(Action::OpenSearch),
+        (X::BrowseBlock, C::OpenFilter) => Some(Action::OpenBlockFilter),
+        (X::BrowseBlockFilter, C::Close) => Some(Action::CloseBlockFilter),
+        (X::BrowseBlockFilter, C::MoveUp) => Some(Action::MoveBrowser(BrowseMove::Up)),
+        (X::BrowseBlockFilter, C::MoveDown) => Some(Action::MoveBrowser(BrowseMove::Down)),
+        (X::BrowseBlockFilter, C::Activate) => Some(Action::AdvanceBrowser),
         (X::Inspector, C::OpenBookmarks) => Some(Action::OpenBookmarks),
         (X::Inspector | X::Bookmarks, C::ToggleBookmark) => Some(Action::ToggleBookmark),
         (X::Bookmarks, C::Close) => Some(Action::CloseBookmarks),
@@ -684,14 +695,25 @@ mod tests {
     #[case('/')]
     #[case('[')]
     #[case(']')]
-    fn search_character_keys_edit_the_query(#[case] character: char) {
-        assert_eq!(
-            action_for_key(
-                &search_state(),
-                KeyEvent::new(KeyCode::Char(character), KeyModifiers::NONE)
+    fn text_input_character_keys_edit_the_query(#[case] character: char) {
+        for (state, expected) in [
+            (
+                search_state(),
+                Action::EditSearch(InputRequest::InsertChar(character)),
             ),
-            Some(Action::EditSearch(InputRequest::InsertChar(character)))
-        );
+            (
+                block_filter_state(),
+                Action::EditBlockFilter(InputRequest::InsertChar(character)),
+            ),
+        ] {
+            assert_eq!(
+                action_for_key(
+                    &state,
+                    KeyEvent::new(KeyCode::Char(character), KeyModifiers::NONE)
+                ),
+                Some(expected)
+            );
+        }
     }
 
     #[test]
@@ -760,14 +782,93 @@ mod tests {
     #[case(KeyCode::Right, InputRequest::GoToNextChar)]
     #[case(KeyCode::Home, InputRequest::GoToStart)]
     #[case(KeyCode::End, InputRequest::GoToEnd)]
-    fn search_editing_keys_are_delegated_to_tui_input(
+    fn text_editing_keys_are_delegated_to_tui_input(
         #[case] code: KeyCode,
         #[case] request: InputRequest,
     ) {
+        for (state, expected) in [
+            (search_state(), Action::EditSearch(request)),
+            (block_filter_state(), Action::EditBlockFilter(request)),
+        ] {
+            assert_eq!(
+                action_for_key(&state, KeyEvent::new(code, KeyModifiers::NONE)),
+                Some(expected)
+            );
+        }
+    }
+
+    #[test]
+    fn block_filter_keys_are_scoped_and_yield_to_help() {
+        let mut state = browser_state(BrowseLevel::Block);
+        let key = |code| KeyEvent::new(code, KeyModifiers::NONE);
         assert_eq!(
-            action_for_key(&search_state(), KeyEvent::new(code, KeyModifiers::NONE)),
-            Some(Action::EditSearch(request))
+            action_for_key(&state, key(KeyCode::Char('/'))),
+            Some(Action::OpenBlockFilter)
         );
+        for level in [
+            BrowseLevel::Plane,
+            BrowseLevel::Range,
+            BrowseLevel::CodePointTable,
+        ] {
+            assert_eq!(
+                action_for_key(&browser_state(level), key(KeyCode::Char('/'))),
+                None
+            );
+        }
+        crate::app::update(&mut state, Action::OpenBlockFilter);
+        assert_eq!(context_for_state(&state), Context::BrowseBlockFilter);
+        for (code, modifiers, expected) in [
+            (
+                KeyCode::Up,
+                KeyModifiers::NONE,
+                Action::MoveBrowser(BrowseMove::Up),
+            ),
+            (
+                KeyCode::Down,
+                KeyModifiers::NONE,
+                Action::MoveBrowser(BrowseMove::Down),
+            ),
+            (
+                KeyCode::Char('p'),
+                KeyModifiers::CONTROL,
+                Action::MoveBrowser(BrowseMove::Up),
+            ),
+            (
+                KeyCode::Char('n'),
+                KeyModifiers::CONTROL,
+                Action::MoveBrowser(BrowseMove::Down),
+            ),
+            (KeyCode::Enter, KeyModifiers::NONE, Action::AdvanceBrowser),
+            (KeyCode::Esc, KeyModifiers::NONE, Action::CloseBlockFilter),
+            (KeyCode::Char('c'), KeyModifiers::CONTROL, Action::Quit),
+        ] {
+            assert_eq!(
+                action_for_key(&state, KeyEvent::new(code, modifiers)),
+                Some(expected)
+            );
+        }
+        let repeated =
+            KeyEvent::new_with_kind(KeyCode::Down, KeyModifiers::NONE, KeyEventKind::Repeat);
+        assert_eq!(
+            action_for_key(&state, repeated),
+            Some(Action::MoveBrowser(BrowseMove::Down))
+        );
+        crate::app::update(&mut state, Action::ToggleHelp);
+        assert_eq!(action_for_key(&state, key(KeyCode::Char('x'))), None);
+        assert_eq!(
+            action_for_key(&state, key(KeyCode::Char('j'))),
+            Some(Action::MoveHelp(HelpMove::LineForward))
+        );
+        assert_eq!(
+            action_for_key(&state, key(KeyCode::Esc)),
+            Some(Action::CloseHelp)
+        );
+    }
+
+    fn block_filter_state() -> AppState {
+        let mut state = browser_state(BrowseLevel::Block);
+        crate::app::update(&mut state, Action::OpenBlockFilter);
+        state
     }
 
     #[rustfmt::skip]

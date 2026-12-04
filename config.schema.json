@@ -586,6 +586,9 @@
     "browseBlockKeybindings": {
       "type": "object",
       "properties": {
+        "filter": {
+          "$ref": "#/definitions/keyArray"
+        },
         "quit": {
           "$ref": "#/definitions/keyArray"
         },
@@ -614,6 +617,24 @@
           "$ref": "#/definitions/keyArray"
         },
         "activate": {
+          "$ref": "#/definitions/keyArray"
+        }
+      },
+      "additionalProperties": false
+    },
+    "browseBlockFilterKeybindings": {
+      "type": "object",
+      "properties": {
+        "move_up": {
+          "$ref": "#/definitions/keyArray"
+        },
+        "move_down": {
+          "$ref": "#/definitions/keyArray"
+        },
+        "activate": {
+          "$ref": "#/definitions/keyArray"
+        },
+        "close": {
           "$ref": "#/definitions/keyArray"
         }
       },
@@ -724,6 +745,9 @@
         },
         "browse_block": {
           "$ref": "#/definitions/browseBlockKeybindings"
+        },
+        "browse_block_filter": {
+          "$ref": "#/definitions/browseBlockFilterKeybindings"
         },
         "browse_code_points": {
           "$ref": "#/definitions/browseCodePointsKeybindings"

@@ -55,6 +55,9 @@ pub enum Action {
     CloseBrowser,
     MoveBrowser(BrowseMove),
     ResizeBrowserViewport(usize),
+    OpenBlockFilter,
+    CloseBlockFilter,
+    EditBlockFilter(InputRequest),
     OpenSearch,
     CloseSearch,
     InspectSearchResult,
@@ -1297,6 +1300,60 @@ mod tests {
         assert_eq!(state.browse().unwrap().level(), BrowseLevel::CodePointTable);
         assert_eq!(state.browse().unwrap().cursor(), selected);
         assert_eq!(state.selected(), selected);
+    }
+
+    #[test]
+    fn filtering_blocks_inspects_the_selected_block_and_reopens_without_a_filter() {
+        let mut state = AppState::default();
+        update(&mut state, Action::OpenBrowser(BrowseLevel::Block));
+        update(&mut state, Action::OpenBlockFilter);
+        for character in "arrows".chars() {
+            update(
+                &mut state,
+                Action::EditBlockFilter(InputRequest::InsertChar(character)),
+            );
+        }
+        assert_eq!(state.selected().value(), 0x41);
+        update(&mut state, Action::AdvanceBrowser);
+        assert!(state.browse().unwrap().is_block_table());
+        update(&mut state, Action::BackBrowser);
+        assert_eq!(
+            state.browse().unwrap().block_filter().unwrap().value(),
+            "arrows"
+        );
+        update(&mut state, Action::AdvanceBrowser);
+        update(&mut state, Action::AdvanceBrowser);
+        assert_eq!(state.view(), View::Inspector);
+        assert_eq!(state.selected().value(), 0x2190);
+        update(&mut state, Action::OpenBrowser(BrowseLevel::Block));
+        assert!(state.browse().unwrap().block_filter().is_none());
+        assert_eq!(state.browse().unwrap().cursor(), state.selected());
+    }
+
+    #[test]
+    fn block_filter_help_and_cancellation_preserve_the_inspector_selection() {
+        let mut state = AppState::default();
+        update(&mut state, Action::OpenBrowser(BrowseLevel::Block));
+        update(&mut state, Action::OpenBlockFilter);
+        update(
+            &mut state,
+            Action::EditBlockFilter(InputRequest::InsertChar('x')),
+        );
+        update(&mut state, Action::ToggleHelp);
+        update(&mut state, Action::CloseBlockFilter);
+        update(
+            &mut state,
+            Action::EditBlockFilter(InputRequest::InsertChar('y')),
+        );
+        assert_eq!(state.browse().unwrap().block_filter().unwrap().value(), "x");
+        update(&mut state, Action::CloseHelp);
+        update(&mut state, Action::CloseBlockFilter);
+        assert_eq!(state.view(), View::Browser);
+        assert_eq!(state.browse().unwrap().cursor(), state.selected());
+        assert!(state.browse().unwrap().block_filter().is_none());
+        update(&mut state, Action::CloseBrowser);
+        assert_eq!(state.view(), View::Inspector);
+        assert_eq!(state.selected().value(), 0x41);
     }
 
     #[test]

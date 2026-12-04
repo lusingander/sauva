@@ -127,7 +127,7 @@ fn header_location(state: &AppState, context: Context) -> String {
         ),
         Context::BrowsePlane => "Browse / Planes".to_owned(),
         Context::BrowseRange => "Browse / Ranges".to_owned(),
-        Context::BrowseBlock => "Browse / Blocks".to_owned(),
+        Context::BrowseBlock | Context::BrowseBlockFilter => "Browse / Blocks".to_owned(),
         Context::BrowseCodePoints => "Browse / Code Points".to_owned(),
         Context::NormalizationResult => format!(
             "Sequence / {} Result",
