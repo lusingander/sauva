@@ -295,6 +295,9 @@ fn render_footer(
     let content = help::footer(
         context,
         state.has_inspector_parent(),
+        state
+            .browse()
+            .is_some_and(|browse| browse.block_filter().is_some()),
         state.copy_dialog().and_then(|_| state.copy_source()),
         area.width,
         keymap,
@@ -332,20 +335,47 @@ mod tests {
     };
 
     #[rstest::rstest]
-    #[case("", 0, 100, 30, "browse_block_filter_empty_standard")]
-    #[case("latin", 0, 100, 30, "browse_block_filter_results_standard")]
-    #[case("not a block", 0, 100, 30, "browse_block_filter_no_results_standard")]
-    #[case("latin", 9, 60, 16, "browse_block_filter_results_minimum_scrolled")]
-    #[case("not a block", 0, 60, 16, "browse_block_filter_no_results_minimum")]
-    #[case("arrows", 0, 140, 40, "browse_block_filter_results_wide")]
+    #[case("", false, 0, 100, 30, "browse_block_filter_empty_standard")]
+    #[case("latin", false, 0, 100, 30, "browse_block_filter_results_standard")]
+    #[case(
+        "not a block",
+        false,
+        0,
+        100,
+        30,
+        "browse_block_filter_no_results_standard"
+    )]
+    #[case("a", true, 15, 60, 16, "browse_block_filter_results_minimum_scrolled")]
+    #[case(
+        "not a block",
+        false,
+        0,
+        60,
+        16,
+        "browse_block_filter_no_results_minimum"
+    )]
+    #[case("arrows", false, 0, 140, 40, "browse_block_filter_results_wide")]
+    #[case("latin", true, 0, 100, 30, "browse_block_filter_applied_standard")]
+    #[case(
+        "not a block",
+        true,
+        0,
+        60,
+        16,
+        "browse_block_filter_applied_no_results_minimum"
+    )]
     fn renders_block_filter(
         #[case] query: &str,
+        #[case] applied: bool,
         #[case] moves: usize,
         #[case] width: u16,
         #[case] height: u16,
         #[case] name: &str,
     ) {
         let mut state = fixtures::browse_block_filter(query);
+        if applied {
+            update(&mut state, Action::ApplyBlockFilter);
+        }
         update(
             &mut state,
             Action::ResizeBrowserViewport(browser_list_height(Rect::new(0, 0, width, height))),
@@ -354,6 +384,121 @@ mod tests {
             update(&mut state, Action::MoveBrowser(BrowseMove::Down));
         }
         insta::assert_snapshot!(name, render_to_text(&state, width, height));
+    }
+
+    #[test]
+    fn block_filter_editing_has_no_selection_and_applying_restores_list_space_and_focus() {
+        let theme = test_color_theme();
+        for (width, height) in [MINIMUM_SIZE, STANDARD_SIZE, WIDE_SIZE] {
+            let mut state = fixtures::browse_block_filter("latin");
+            let resize =
+                Action::ResizeBrowserViewport(browser_list_height(Rect::new(0, 0, width, height)));
+            update(&mut state, resize.clone());
+            let editing = render_to_buffer(&state, width, height, &theme);
+            assert!(
+                !editing
+                    .content
+                    .iter()
+                    .any(|cell| cell.bg == theme.selection.bg)
+            );
+            let editing_height = state.browse().unwrap().visible_list_items().unwrap().len();
+            if width >= 100 {
+                assert!(render_to_text(&state, width, height).contains("No block selected"));
+            }
+
+            update(&mut state, Action::ApplyBlockFilter);
+            update(&mut state, resize);
+            let applied = render_to_buffer(&state, width, height, &theme);
+            assert_eq!(applied[(3, 3)].bg, theme.selection.bg);
+            let text = render_to_text(&state, width, height);
+            let heading = text.lines().nth(2).unwrap();
+            assert!(heading.contains("Blocks  Filter: latin"));
+            assert!(!text.contains("No block selected"));
+            assert!(state.browse().unwrap().visible_list_items().unwrap().len() >= editing_height);
+            if (width, height) == MINIMUM_SIZE {
+                assert_eq!(editing_height, 9);
+                assert_eq!(state.browse().unwrap().visible_list_items(), Some(0..10));
+            }
+        }
+    }
+
+    #[test]
+    fn applied_block_filter_clips_only_the_query_and_reopens_the_full_input() {
+        for query in ["long query ".repeat(20), "界e\u{301}".repeat(40)] {
+            for (width, height) in [MINIMUM_SIZE, STANDARD_SIZE, WIDE_SIZE] {
+                let mut state = fixtures::browse_block_filter_applied(&query);
+                let text = render_to_text(&state, width, height);
+                let list_heading = text
+                    .lines()
+                    .nth(2)
+                    .unwrap()
+                    .split('│')
+                    .next()
+                    .unwrap()
+                    .trim();
+                assert!(list_heading.starts_with("Blocks  Filter: "));
+                assert!(list_heading.ends_with(&format!(
+                    "0 / {}",
+                    crate::unicode::UnicodeDatabase::blocks().len()
+                )));
+                assert!(list_heading.contains("…  "));
+                update(&mut state, Action::OpenBlockFilter);
+                assert_eq!(
+                    state.browse().unwrap().block_filter().unwrap().value(),
+                    query
+                );
+                assert!(
+                    render_to_text(&state, width, height)
+                        .lines()
+                        .nth(2)
+                        .unwrap()
+                        .contains("Filter  ")
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn block_filter_cursor_is_visible_only_while_editing() {
+        for cursor in [
+            crate::ui::settings::InputCursor::Native,
+            crate::ui::settings::InputCursor::Text("|".to_owned()),
+        ] {
+            let mut state = fixtures::browse_block_filter("latin");
+            let mut terminal = Terminal::new(TestBackend::new(100, 30)).unwrap();
+            let ui = UiSettings {
+                input_cursor: cursor.clone(),
+                ..UiSettings::default()
+            };
+            for (action, editing) in [
+                (Action::ApplyBlockFilter, false),
+                (Action::OpenBlockFilter, true),
+            ] {
+                update(&mut state, action);
+                terminal
+                    .draw(|frame| {
+                        render(
+                            frame,
+                            &state,
+                            &ColorTheme::default(),
+                            &ui,
+                            &ResolvedKeymap::default(),
+                        )
+                    })
+                    .unwrap();
+                assert_eq!(
+                    terminal.backend().cursor_visible(),
+                    editing && matches!(cursor, crate::ui::settings::InputCursor::Native)
+                );
+                let input_row = (0..59)
+                    .map(|x| terminal.backend().buffer()[(x, 2)].symbol())
+                    .collect::<String>();
+                assert_eq!(
+                    input_row.contains('|'),
+                    editing && matches!(cursor, crate::ui::settings::InputCursor::Text(_))
+                );
+            }
+        }
     }
 
     #[rstest::rstest]
@@ -1096,7 +1241,7 @@ mod tests {
                 (fixtures::browse_planes(), 3),
                 (fixtures::browse_ranges(), 3),
                 (fixtures::browse_blocks(), 3),
-                (fixtures::browse_block_filter("latin"), 5),
+                (fixtures::browse_block_filter_applied("latin"), 3),
             ] {
                 let buffer = render_to_buffer(&state, width, height, &color_theme);
                 for x in 2..right {
@@ -1124,12 +1269,23 @@ mod tests {
             let list_width = crate::ui::layout::search(Rect::new(0, 0, width, height))
                 .results
                 .width;
-            for (state, expected) in [
-                (fixtures::search_name_results(), "RIGHTWARDS ARROW"),
-                (fixtures::browse_block_filter(" \tLaTiN \t"), "Latin"),
+            for (state, expected, first_row, has_selection) in [
+                (fixtures::search_name_results(), "RIGHTWARDS ARROW", 5, true),
+                (
+                    fixtures::browse_block_filter(" \tLaTiN \t"),
+                    "Latin",
+                    5,
+                    false,
+                ),
+                (
+                    fixtures::browse_block_filter_applied(" \tLaTiN \t"),
+                    "Latin",
+                    3,
+                    true,
+                ),
             ] {
                 let buffer = render_to_buffer(&state, width, height, &color_theme);
-                for (row, selected) in [(5, true), (6, false)] {
+                for (row, selected) in [(first_row, has_selection), (first_row + 1, false)] {
                     let (fg, bg) = if selected {
                         (color_theme.selection.fg, color_theme.selection.bg)
                     } else {

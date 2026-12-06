@@ -2,19 +2,19 @@
 source: src/ui/render.rs
 expression: "render_to_text(&state, width, height)"
 ---
- sauva / Browse / Blocks                            U+1DF00
+ sauva / Browse / Blocks                             U+0860
 
- Filter  latin
-───────────────────────────────────────────────────────────
- Blocks                                           10 / 346
-   000080–0000FF  Latin-1 Supplement
-   000100–00017F  Latin Extended-A                        ┃
-   000180–00024F  Latin Extended-B                        ┃
-   001E00–001EFF  Latin Extended Additional               ┃
-   002C60–002C7F  Latin Extended-C                        ┃
-   00A720–00A7FF  Latin Extended-D                        ┃
-   00AB30–00AB6F  Latin Extended-E                        ┃
-   010780–0107BF  Latin Extended-F                        ┃
-   01DF00–01DFFF  Latin Extended-G                        ┃
+ Blocks  Filter: a                               284 / 346
+   0002B0–0002FF  Spacing Modifier Letters                ┃
+   000300–00036F  Combining Diacritical Marks
+   000370–0003FF  Greek and Coptic
+   000530–00058F  Armenian
+   000600–0006FF  Arabic
+   000700–00074F  Syriac
+   000750–00077F  Arabic Supplement
+   000780–0007BF  Thaana
+   000800–00083F  Samaritan
+   000840–00085F  Mandaic
+   000860–00086F  Syriac Supplement
 
- ↑/↓ Move  Enter Points  Esc Cancel  C-c Quit       F1 Help
+ k/j Move  Enter Points  / Filter  Esc Clear        F1 Help

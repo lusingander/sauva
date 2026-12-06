@@ -5,6 +5,7 @@ use ratatui::{
     text::{Line, Span},
     widgets::Paragraph,
 };
+use unicode_segmentation::UnicodeSegmentation;
 
 use crate::{
     app::AppState,
@@ -68,7 +69,10 @@ pub fn render(
             if let Some(context) = layout.context {
                 render_block_context(frame, context, browse, color_theme);
             }
-            let navigator = match browse.block_filter() {
+            let navigator = match browse
+                .block_filter()
+                .filter(|_| browse.is_editing_block_filter())
+            {
                 Some(input) => {
                     let filtered = layout::search(area);
                     text_input::render(
@@ -139,6 +143,24 @@ fn render_block_navigator(
     });
     let content =
         workspace::render_primary_heading(frame, area, "Blocks", count.as_deref(), color_theme);
+    if !browse.is_editing_block_filter()
+        && let (Some(query), Some(count)) = (query, count.as_deref())
+    {
+        let heading = workspace::primary_section(area).heading;
+        let query_start = Line::from("Blocks  ").width() as u16;
+        let count_width = Line::from(count).width() as u16;
+        let query_area = Rect::new(
+            heading.x + query_start,
+            heading.y,
+            heading.width.saturating_sub(query_start + count_width + 2),
+            heading.height,
+        );
+        frame.render_widget(
+            Paragraph::new(applied_filter_label(query, usize::from(query_area.width)))
+                .style(Style::new().fg(color_theme.muted)),
+            query_area,
+        );
+    }
     let rows = if browse.block_count() == 0 {
         vec![Line::styled(
             "No matching blocks",
@@ -151,7 +173,7 @@ fn render_block_navigator(
                 let item = browse
                     .block_item(index)
                     .expect("the viewport contains valid blocks");
-                let is_selected = Some(item) == selected;
+                let is_selected = !browse.is_editing_block_filter() && Some(item) == selected;
                 let mut spans = vec![Span::raw(format!(
                     "{:06X}–{:06X}  ",
                     item.start().value(),
@@ -180,13 +202,37 @@ fn render_block_navigator(
     );
 }
 
+fn applied_filter_label(query: &str, width: usize) -> String {
+    let text = format!("Filter: {query}");
+    if Line::from(text.as_str()).width() <= width {
+        return text;
+    }
+    let mut label = String::new();
+    let mut used = 0;
+    for grapheme in text.graphemes(true) {
+        let grapheme_width = Span::raw(grapheme).width();
+        if used + grapheme_width >= width {
+            break;
+        }
+        label.push_str(grapheme);
+        used += grapheme_width;
+    }
+    if width > 0 {
+        label.push('…');
+    }
+    label
+}
+
 fn render_block_context(
     frame: &mut Frame,
     area: Rect,
     browse: &BrowseState,
     color_theme: &ColorTheme,
 ) {
-    let Some(block) = browse.selected_block() else {
+    let Some(block) = browse
+        .selected_block()
+        .filter(|_| !browse.is_editing_block_filter())
+    else {
         let content = workspace::render_rail_heading(frame, area, "Selection", None, color_theme);
         frame.render_widget(
             Paragraph::new("No block selected").style(Style::new().fg(color_theme.muted)),

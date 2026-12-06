@@ -31,4 +31,4 @@ expression: "render_to_text(&state, width, height)"
                                                             │
                                                             │
 
- ↑/↓ Move  Enter Points  Esc Cancel  C-c Quit                                               F1 Help
+ Enter Apply  Esc Clear  C-c Quit                                                           F1 Help

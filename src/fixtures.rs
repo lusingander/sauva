@@ -236,6 +236,13 @@ pub fn browse_block_filter(query: &str) -> AppState {
 }
 
 #[cfg(test)]
+pub fn browse_block_filter_applied(query: &str) -> AppState {
+    let mut state = browse_block_filter(query);
+    update(&mut state, Action::ApplyBlockFilter);
+    state
+}
+
+#[cfg(test)]
 pub fn browse_blocks_from_gap() -> AppState {
     browse(0x2fe0, BrowseLevel::Block)
 }
