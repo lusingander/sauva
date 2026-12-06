@@ -54,8 +54,10 @@ pub struct BrowseState {
 #[derive(Debug, Clone)]
 struct BlockFilter {
     input: Input,
+    editing: bool,
     blocks: Vec<UnicodeBlock>,
-    original_cursor: CodePoint,
+    cursor_before_edit: CodePoint,
+    unfiltered_block_index: usize,
     viewport: ListViewport,
 }
 
@@ -124,6 +126,12 @@ impl BrowseState {
         self.block_filter.as_ref().map(|filter| &filter.input)
     }
 
+    pub fn is_editing_block_filter(&self) -> bool {
+        self.block_filter
+            .as_ref()
+            .is_some_and(|filter| filter.editing)
+    }
+
     pub fn block_count(&self) -> usize {
         self.block_filter.as_ref().map_or_else(
             || UnicodeDatabase::blocks().len(),
@@ -139,32 +147,64 @@ impl BrowseState {
     }
 
     pub fn open_block_filter(&mut self) {
-        if self.level != BrowseLevel::Block || self.block_filter.is_some() {
+        if self.level != BrowseLevel::Block {
+            return;
+        }
+        let selected = self.selected_block();
+        if let Some(filter) = self.block_filter.as_mut() {
+            if !filter.editing && selected.is_some() {
+                filter.cursor_before_edit = self.cursor;
+            }
+            filter.editing = true;
             return;
         }
         self.block_filter = Some(BlockFilter {
             input: Input::default(),
+            editing: true,
             blocks: UnicodeDatabase::blocks().collect(),
-            original_cursor: self.cursor,
+            cursor_before_edit: self.cursor,
+            unfiltered_block_index: self.block_index,
             viewport: ListViewport::default(),
         });
+    }
+
+    pub fn apply_block_filter(&mut self) {
+        if self.level != BrowseLevel::Block {
+            return;
+        }
+        let Some(filter) = self.block_filter.as_mut() else {
+            return;
+        };
+        if filter
+            .input
+            .value()
+            .trim_matches(|character: char| character.is_ascii_whitespace())
+            .is_empty()
+        {
+            self.close_block_filter();
+        } else {
+            filter.editing = false;
+        }
     }
 
     pub fn close_block_filter(&mut self) {
         if self.level != BrowseLevel::Block {
             return;
         }
+        let selected = self.selected_block();
         if let Some(filter) = self.block_filter.take() {
-            self.cursor = filter.original_cursor;
+            if filter.editing || selected.is_none() {
+                self.cursor = filter.cursor_before_edit;
+            }
             self.block_index = UnicodeDatabase::block_containing(self.cursor)
-                .expect("the original cursor belongs to a block")
+                .expect("the retained cursor belongs to a block")
                 .index();
             self.ensure_current_item_visible();
         }
     }
 
     pub fn edit_block_filter(&mut self, request: InputRequest) {
-        if self.level != BrowseLevel::Block {
+        if self.level != BrowseLevel::Block || !self.is_editing_block_filter() {
             return;
         }
         let selected = self.selected_block();
@@ -207,21 +247,22 @@ impl BrowseState {
             usize::from(PlaneRange::for_code_point(self.cursor).index()),
             PlaneRange::COUNT_PER_PLANE,
         );
-        let original_index = self
+        let unfiltered_index = self
             .block_filter
             .as_ref()
-            .map_or(self.block_index, |filter| {
-                UnicodeDatabase::block_containing(filter.original_cursor)
-                    .expect("the original cursor belongs to a block")
-                    .index()
-            });
+            .map_or(self.block_index, |filter| filter.unfiltered_block_index);
         self.block_viewport
-            .resize(height, original_index, UnicodeDatabase::blocks().len());
+            .resize(height, unfiltered_index, UnicodeDatabase::blocks().len());
         let selected = self.block_selected_index().unwrap_or(0);
         if let Some(filter) = self.block_filter.as_mut() {
+            let height = if filter.editing {
+                height.saturating_sub(2)
+            } else {
+                height
+            };
             filter
                 .viewport
-                .resize(height.saturating_sub(2), selected, filter.blocks.len());
+                .resize(height, selected, filter.blocks.len());
         }
         let table_rows = self.table_row_count();
         self.table_viewport
@@ -262,7 +303,7 @@ impl BrowseState {
                 self.ensure_current_item_visible();
             }
             BrowseLevel::Block => {
-                if self.selected_block().is_none() {
+                if self.is_editing_block_filter() || self.selected_block().is_none() {
                     return BrowseTarget::Browser;
                 }
                 self.table_source = TableSource::Block;
@@ -297,6 +338,9 @@ impl BrowseState {
     }
 
     pub fn move_cursor(&mut self, movement: BrowseMove) -> bool {
+        if self.level == BrowseLevel::Block && self.is_editing_block_filter() {
+            return false;
+        }
         let previous = self.cursor;
         self.cursor = match self.level {
             BrowseLevel::Plane => move_plane(self.cursor, movement),
@@ -502,6 +546,8 @@ fn valid_code_point(value: u32) -> CodePoint {
 
 #[cfg(test)]
 mod tests {
+    use rstest::rstest;
+
     use super::*;
 
     #[test]
@@ -717,24 +763,121 @@ mod tests {
     }
 
     #[test]
-    fn block_filter_keeps_matching_selection_and_restores_the_original_list() {
+    fn block_filter_keeps_matching_selection_and_retains_it_when_reediting_is_cleared() {
         let mut state = browse_state_at(BrowseLevel::Block, 0x2192);
         state.resize_list_viewports(5);
-        let original_viewport = state.visible_list_items();
         state.open_block_filter();
         state.resize_list_viewports(5);
         edit_filter(&mut state, "arrow");
         assert_eq!(state.cursor().value(), 0x2192);
+        let selected = state.selected_block();
+        for movement in [
+            BrowseMove::Up,
+            BrowseMove::Down,
+            BrowseMove::Left,
+            BrowseMove::Right,
+            BrowseMove::LargeBackward,
+            BrowseMove::LargeForward,
+            BrowseMove::First,
+            BrowseMove::Last,
+        ] {
+            assert!(!state.move_cursor(movement));
+            assert_eq!(state.selected_block(), selected);
+        }
+        assert_eq!(state.advance(), BrowseTarget::Browser);
+        assert_eq!(state.level(), BrowseLevel::Block);
+        state.apply_block_filter();
         state.move_cursor(BrowseMove::Down);
         let selected = state.selected_block();
+        let cursor = state.cursor();
+        state.open_block_filter();
         edit_filter(&mut state, "arrows");
         assert_eq!(state.selected_block(), selected);
+        edit_filter(&mut state, "latin");
+        assert_ne!(state.selected_block(), selected);
+        state.open_block_filter();
 
         state.close_block_filter();
         assert!(state.block_filter().is_none());
-        assert_eq!(state.cursor().value(), 0x2192);
-        assert_eq!(state.visible_list_items(), original_viewport);
+        assert_eq!(state.cursor(), cursor);
+        assert_eq!(state.selected_block(), selected);
+        assert!(
+            state
+                .visible_list_items()
+                .unwrap()
+                .contains(&selected.unwrap().index())
+        );
         assert_eq!(state.block_count(), UnicodeDatabase::blocks().len());
+    }
+
+    #[rstest]
+    #[case(None, false, false)]
+    #[case(Some("arrows"), false, false)]
+    #[case(Some("not a block"), false, false)]
+    #[case(Some("not a block"), true, false)]
+    #[case(Some("not a block"), true, true)]
+    #[case(Some(""), true, false)]
+    #[case(Some(" \t "), true, false)]
+    fn clearing_a_filter_retains_the_last_list_selection(
+        #[case] query: Option<&str>,
+        #[case] apply: bool,
+        #[case] reedit: bool,
+    ) {
+        let mut state = browse_state_at(BrowseLevel::Block, 0x2192);
+        state.open_block_filter();
+        edit_filter(&mut state, "latin");
+        state.apply_block_filter();
+        state.move_cursor(BrowseMove::Last);
+        let selected = state.selected_block();
+        let cursor = state.cursor();
+        assert_ne!(cursor.value(), 0x2192);
+
+        if let Some(query) = query {
+            state.open_block_filter();
+            edit_filter(&mut state, query);
+            if apply {
+                state.apply_block_filter();
+            }
+            if reedit {
+                assert_eq!(state.selected_block(), None);
+                state.open_block_filter();
+                edit_filter(&mut state, "arrows");
+            }
+        }
+        state.close_block_filter();
+        assert!(state.block_filter().is_none());
+        assert_eq!(state.selected_block(), selected);
+        assert_eq!(state.cursor(), cursor);
+    }
+
+    #[rstest]
+    #[case(0x41, BrowseMove::Down)]
+    #[case(0x41, BrowseMove::Last)]
+    #[case(0x2192, BrowseMove::First)]
+    fn clearing_a_filter_scrolls_only_enough_to_reveal_the_retained_selection(
+        #[case] origin: u32,
+        #[case] movement: BrowseMove,
+    ) {
+        let mut state = browse_state_at(BrowseLevel::Block, origin);
+        state.resize_list_viewports(5);
+        let original_viewport = state.visible_list_items().unwrap();
+        state.open_block_filter();
+        edit_filter(&mut state, "latin");
+        state.apply_block_filter();
+        state.move_cursor(movement);
+        let selected = state.selected_block().unwrap();
+        state.resize_list_viewports(5);
+        state.close_block_filter();
+        let visible = state.visible_list_items().unwrap();
+        assert_eq!(state.selected_block(), Some(selected));
+        assert_eq!(visible.len(), original_viewport.len());
+        if original_viewport.contains(&selected.index()) {
+            assert_eq!(visible, original_viewport);
+        } else if selected.index() < original_viewport.start {
+            assert_eq!(visible.start, selected.index());
+        } else {
+            assert_eq!(visible.end, selected.index() + 1);
+        }
     }
 
     #[test]
@@ -742,6 +885,8 @@ mod tests {
         let mut state = browse_state_at(BrowseLevel::Block, 0x2192);
         state.open_block_filter();
         edit_filter(&mut state, "not a block");
+        state.apply_block_filter();
+        assert!(!state.is_editing_block_filter());
         state.resize_list_viewports(10);
         assert_eq!(state.selected_block(), None);
         assert_eq!(state.visible_list_items(), Some(0..0));
@@ -756,7 +901,9 @@ mod tests {
         assert_eq!(state.advance(), BrowseTarget::Browser);
         assert_eq!(state.level(), BrowseLevel::Block);
 
+        state.open_block_filter();
         edit_filter(&mut state, "latin");
+        state.apply_block_filter();
         assert_eq!(state.selected_block().unwrap().name(), "Basic Latin");
         state.move_cursor(BrowseMove::Down);
         assert_eq!(state.selected_block().unwrap().name(), "Latin-1 Supplement");
@@ -767,11 +914,12 @@ mod tests {
         let mut state = browse_state_at(BrowseLevel::Block, 0x41);
         state.open_block_filter();
         edit_filter(&mut state, "latin");
+        state.apply_block_filter();
         state.resize_list_viewports(5);
-        for _ in 0..3 {
+        for _ in 0..5 {
             state.move_cursor(BrowseMove::Down);
         }
-        assert_eq!(state.visible_list_items(), Some(1..4));
+        assert_eq!(state.visible_list_items(), Some(1..6));
         let selected = state.selected_block();
         state.advance();
         state.move_cursor(BrowseMove::Right);
@@ -782,30 +930,49 @@ mod tests {
         assert_eq!(state.back(), BrowseTarget::Browser);
         assert_eq!(state.selected_block(), selected);
         assert_eq!(state.block_filter().unwrap().value(), "latin");
-        assert_eq!(state.visible_list_items(), Some(2..4));
+        assert_eq!(state.visible_list_items(), Some(2..6));
+        assert!(!state.is_editing_block_filter());
+        state.open_block_filter();
+        state.resize_list_viewports(4);
+        assert_eq!(state.visible_list_items(), Some(4..6));
+        state.apply_block_filter();
+        state.resize_list_viewports(4);
+        assert_eq!(state.visible_list_items(), Some(4..8));
         state.move_cursor(BrowseMove::Last);
         assert_eq!(state.visible_list_items().unwrap().end, state.block_count());
         assert!(!state.move_cursor(BrowseMove::Down));
         state.move_cursor(BrowseMove::First);
-        assert_eq!(state.visible_list_items(), Some(0..2));
+        assert_eq!(state.visible_list_items(), Some(0..4));
     }
 
-    #[test]
-    fn block_filter_cancellation_after_resize_restores_a_visible_original_selection() {
+    #[rstest]
+    #[case(false)]
+    #[case(true)]
+    fn clearing_an_edited_filter_after_resize_keeps_the_previous_selection_visible(
+        #[case] reedit: bool,
+    ) {
         let mut state = browse_state_at(BrowseLevel::Block, 0x2192);
+        let mut cursor = state.cursor();
         state.resize_list_viewports(20);
         state.open_block_filter();
         edit_filter(&mut state, "latin");
+        if reedit {
+            state.apply_block_filter();
+            state.move_cursor(BrowseMove::Last);
+            cursor = state.cursor();
+            state.open_block_filter();
+            edit_filter(&mut state, "arrows");
+        }
         state.resize_list_viewports(3);
         state.close_block_filter();
         let visible = state.visible_list_items().unwrap();
         assert_eq!(visible.len(), 3);
         assert!(visible.contains(&state.selected_block().unwrap().index()));
-        assert_eq!(state.cursor().value(), 0x2192);
+        assert_eq!(state.cursor(), cursor);
     }
 
     #[test]
-    fn block_filter_only_opens_at_the_block_level_and_does_not_restart() {
+    fn block_filter_only_opens_at_the_block_level_and_reedits_the_existing_query() {
         for level in [
             BrowseLevel::Plane,
             BrowseLevel::Range,
@@ -818,11 +985,18 @@ mod tests {
         let mut state = browse_state_at(BrowseLevel::Block, 0x41);
         state.open_block_filter();
         edit_filter(&mut state, "latin");
+        state.apply_block_filter();
+        assert!(!state.is_editing_block_filter());
+        state.edit_block_filter(InputRequest::DeleteLine);
+        assert_eq!(state.block_filter().unwrap().value(), "latin");
         state.open_block_filter();
+        assert!(state.is_editing_block_filter());
         assert_eq!(state.block_filter().unwrap().value(), "latin");
         state.close_block_filter();
         state.open_block_filter();
         assert_eq!(state.block_filter().unwrap().value(), "");
+        state.apply_block_filter();
+        assert!(state.block_filter().is_none());
     }
 
     fn edit_filter(state: &mut BrowseState, query: &str) {

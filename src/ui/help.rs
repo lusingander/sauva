@@ -186,6 +186,7 @@ fn about_document(
 pub fn footer(
     context: Context,
     has_inspector_parent: bool,
+    has_block_filter: bool,
     copy_source: Option<CopySource<'_>>,
     width: u16,
     keymap: &ResolvedKeymap,
@@ -193,6 +194,15 @@ pub fn footer(
 ) -> FooterContent {
     let mut items = short_help_items(context, has_inspector_parent)
         .into_iter()
+        .map(|mut item| {
+            if context == Context::BrowseBlock
+                && has_block_filter
+                && item.commands == [Command::Close]
+            {
+                item.description = "Clear";
+            }
+            item
+        })
         .filter(|item| {
             if context != Context::CopyDialog {
                 return true;
@@ -525,14 +535,15 @@ fn help_items(context: Context, has_inspector_parent: bool) -> Vec<HelpItem> {
             item(C::Last, "Select the last block"),
             item(C::Activate, "Open code points in the selected block"),
             item(C::Back, "Return to Inspector"),
-            item(C::Close, "Cancel browse"),
+            item(C::Close, "Clear the filter or return to the Inspector"),
             item(C::Quit, "Quit"),
         ],
         Context::BrowseBlockFilter => vec![
-            item(C::MoveUp, "Select the previous block"),
-            item(C::MoveDown, "Select the next block"),
-            item(C::Activate, "Open code points in the selected block"),
-            item(C::Close, "Cancel the filter and restore the block list"),
+            item(
+                C::ApplyFilter,
+                "Apply the filter and return to the block list",
+            ),
+            item(C::Close, "Clear the filter and restore the block list"),
         ],
         Context::BrowseCodePoints => vec![
             item(C::MoveLeft, "Move to the code point on the left"),
@@ -681,9 +692,8 @@ fn short_help_items(context: Context, has_inspector_parent: bool) -> Vec<ShortHe
             short(&[C::Quit], "Quit", 2),
         ],
         Context::BrowseBlockFilter => vec![
-            short(&[C::MoveUp, C::MoveDown], "Move", 1),
-            short(&[C::Activate], "Points", 1),
-            short(&[C::Close], "Cancel", 0),
+            short(&[C::ApplyFilter], "Apply", 0),
+            short(&[C::Close], "Clear", 0),
             short(&[C::Quit], "Quit", 2),
         ],
         Context::BrowseCodePoints => vec![
@@ -876,12 +886,21 @@ mod tests {
         let wide = footer_text(footer(
             Context::Inspector,
             false,
+            false,
             None,
             140,
             &keymap,
             &theme,
         ));
-        let narrow = footer_text(footer(Context::Inspector, false, None, 60, &keymap, &theme));
+        let narrow = footer_text(footer(
+            Context::Inspector,
+            false,
+            false,
+            None,
+            60,
+            &keymap,
+            &theme,
+        ));
 
         assert!(Line::from(wide.as_str()).width() <= 140);
         assert!(Line::from(narrow.as_str()).width() <= 60);
@@ -974,6 +993,7 @@ mod tests {
         let keymap = ResolvedKeymap::with_config(config.into()).unwrap();
         let footer = footer(
             Context::Inspector,
+            false,
             false,
             None,
             140,

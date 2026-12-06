@@ -189,18 +189,18 @@ Contexts: `browse_plane`, `browse_range`, and `browse_block`.
 
 | Command | Keys | Action |
 | --- | --- | --- |
-| `filter` | <kbd>/</kbd> | Filter blocks by name |
+| `filter` | <kbd>/</kbd> | Edit the block name filter |
+
+With an active filter, `browse_block.close` clears it and keeps the Block list open.
 
 ## Browse Block Filter
 
-Context: `browse_block_filter`.
+Context: `browse_block_filter`. List navigation is inactive while editing the query.
 
 | Command | Keys | Action |
 | --- | --- | --- |
-| `move_up` | <kbd>Up</kbd>, <kbd>Ctrl-P</kbd> | Select the previous block |
-| `move_down` | <kbd>Down</kbd>, <kbd>Ctrl-N</kbd> | Select the next block |
-| `activate` | <kbd>Enter</kbd> | Open code points in the selected block |
-| `close` | <kbd>Esc</kbd> | Close the filter |
+| `apply` | <kbd>Enter</kbd> | Apply the filter and return to the Block list |
+| `close` | <kbd>Esc</kbd> | Clear the filter |
 
 Character keys edit the filter query, as in [Search](#search).
 

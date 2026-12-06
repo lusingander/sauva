@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use tui_input::backend::crossterm::to_input_request;
 use umbra::optional;
 
-const ALL_COMMANDS: [Command; 36] = [
+const ALL_COMMANDS: [Command; 37] = [
     Command::Quit,
     Command::Help,
     Command::Close,
@@ -30,6 +30,7 @@ const ALL_COMMANDS: [Command; 36] = [
     Command::OpenCopyDialog,
     Command::OpenSearch,
     Command::OpenFilter,
+    Command::ApplyFilter,
     Command::OpenBookmarks,
     Command::ToggleBookmark,
     Command::SwitchSort,
@@ -111,6 +112,7 @@ pub enum Command {
     OpenCopyDialog,
     OpenSearch,
     OpenFilter,
+    ApplyFilter,
     OpenBookmarks,
     ToggleBookmark,
     SwitchSort,
@@ -172,6 +174,7 @@ impl Command {
             Self::OpenCopyDialog => "open_copy_dialog",
             Self::OpenSearch => "search",
             Self::OpenFilter => "filter",
+            Self::ApplyFilter => "apply",
             Self::OpenBookmarks => "bookmarks",
             Self::ToggleBookmark => "toggle_bookmark",
             Self::SwitchSort => "switch_sort",
@@ -569,9 +572,7 @@ keybinding_context!(BrowseBlockKeybindings, Context::BrowseBlock, {
 });
 
 keybinding_context!(BrowseBlockFilterKeybindings, Context::BrowseBlockFilter, {
-    move_up => (Command::MoveUp, ["up", "ctrl-p"]),
-    move_down => (Command::MoveDown, ["down", "ctrl-n"]),
-    activate => (Command::Activate, ["enter"]),
+    apply => (Command::ApplyFilter, ["enter"]),
     close => (Command::Close, ["esc"]),
 });
 
@@ -998,8 +999,7 @@ mod tests {
             [browse_block]
             filter = ['f']
             [browse_block_filter]
-            move_down = ['ctrl-j']
-            activate = ['f3']
+            apply = ['f3']
         "#,
         )
         .unwrap();
@@ -1013,13 +1013,10 @@ mod tests {
             keymap.resolve(Context::BrowseBlock, plain('f')),
             Some(Command::OpenFilter)
         );
-        assert_eq!(
-            keymap.resolve(Context::BrowseBlockFilter, ctrl('j')),
-            Some(Command::MoveDown)
-        );
+        assert_eq!(keymap.resolve(Context::BrowseBlockFilter, ctrl('j')), None);
         assert_eq!(
             keymap.resolve(Context::BrowseBlockFilter, named(KeyCode::F(3))),
-            Some(Command::Activate)
+            Some(Command::ApplyFilter)
         );
         assert_eq!(keymap.resolve(Context::BrowseBlockFilter, plain('f')), None);
 
@@ -1028,7 +1025,7 @@ mod tests {
             [global]
             help = ['f3']
             [browse_block_filter]
-            activate = ['f3']
+            apply = ['f3']
         "#,
         )
         .unwrap_err();
@@ -1540,7 +1537,7 @@ mod tests {
             "#,
             r#"
                 [browse_block_filter]
-                move_down = ["j"]
+                apply = ["j"]
             "#,
             r#"
                 [browse_block_filter]

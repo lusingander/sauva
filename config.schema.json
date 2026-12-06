@@ -625,13 +625,7 @@
     "browseBlockFilterKeybindings": {
       "type": "object",
       "properties": {
-        "move_up": {
-          "$ref": "#/definitions/keyArray"
-        },
-        "move_down": {
-          "$ref": "#/definitions/keyArray"
-        },
-        "activate": {
+        "apply": {
           "$ref": "#/definitions/keyArray"
         },
         "close": {
