@@ -1340,7 +1340,7 @@ fn filters_blocks_and_returns_through_help_resizes_and_code_points() -> termlens
     })?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("Blocks  Filter: latin")
+        screen.row_text(2).contains("Filter: latin")
             && footer_contains(screen, &["/ Filter", "Esc Clear"])
     })?;
     terminal.send(Key::Char('j'))?;
@@ -1351,7 +1351,7 @@ fn filters_blocks_and_returns_through_help_resizes_and_code_points() -> termlens
     })?;
     terminal.send(Key::Backspace)?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("Blocks  Filter: latin")
+        screen.row_text(2).contains("Filter: latin")
             && screen.row_text(0).contains("U+0080")
             && footer_contains(screen, &["/ Filter", "Esc Clear"])
     })?;
@@ -1425,7 +1425,7 @@ fn block_filter_uses_custom_bindings_and_input_cursor_without_changing_search()
     })?;
     terminal.send(Key::F(3))?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("Blocks  Filter: arrows")
+        screen.row_text(2).contains("Filter: arrows")
             && !screen.row_text(2).contains('|')
             && footer_contains(screen, &["f Filter", "F5 Clear"])
     })?;
@@ -1450,8 +1450,7 @@ fn block_filter_uses_custom_bindings_and_input_cursor_without_changing_search()
     terminal.wait_until(|screen| screen.row_text(2).contains("Filter  arrows|"))?;
     terminal.send(Key::F(3))?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("Blocks  Filter: arrows")
-            && footer_contains(screen, &["F5 Clear"])
+        screen.row_text(2).contains("Filter: arrows") && footer_contains(screen, &["F5 Clear"])
     })?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| screen.contains("Block Code Points"))?;

@@ -411,8 +411,20 @@ mod tests {
             let applied = render_to_buffer(&state, width, height, &theme);
             assert_eq!(applied[(3, 3)].bg, theme.selection.bg);
             let text = render_to_text(&state, width, height);
-            let heading = text.lines().nth(2).unwrap();
-            assert!(heading.contains("Blocks  Filter: latin"));
+            let heading = text
+                .lines()
+                .nth(2)
+                .unwrap()
+                .split('│')
+                .next()
+                .unwrap()
+                .trim();
+            assert!(heading.starts_with("Blocks  "));
+            assert!(heading.ends_with(&format!(
+                "Filter: latin · {} / {}",
+                state.browse().unwrap().block_count(),
+                crate::unicode::UnicodeDatabase::blocks().len()
+            )));
             assert!(!text.contains("No block selected"));
             assert!(state.browse().unwrap().visible_list_items().unwrap().len() >= editing_height);
             if (width, height) == MINIMUM_SIZE {
@@ -436,12 +448,13 @@ mod tests {
                     .next()
                     .unwrap()
                     .trim();
-                assert!(list_heading.starts_with("Blocks  Filter: "));
+                assert!(list_heading.starts_with("Blocks  "));
+                assert!(list_heading.contains("Filter: "));
                 assert!(list_heading.ends_with(&format!(
                     "0 / {}",
                     crate::unicode::UnicodeDatabase::blocks().len()
                 )));
-                assert!(list_heading.contains("…  "));
+                assert!(list_heading.contains("… · "));
                 update(&mut state, Action::OpenBlockFilter);
                 assert_eq!(
                     state.browse().unwrap().block_filter().unwrap().value(),

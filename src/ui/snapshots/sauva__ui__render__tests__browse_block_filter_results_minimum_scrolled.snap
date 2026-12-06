@@ -4,7 +4,7 @@ expression: "render_to_text(&state, width, height)"
 ---
  sauva / Browse / Blocks                             U+0860
 
- Blocks  Filter: a                               284 / 346
+ Blocks                              Filter: a · 284 / 346
    0002B0–0002FF  Spacing Modifier Letters                ┃
    000300–00036F  Combining Diacritical Marks
    000370–0003FF  Greek and Coptic

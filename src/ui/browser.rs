@@ -141,26 +141,22 @@ fn render_block_navigator(
             UnicodeDatabase::blocks().len()
         )
     });
+    let secondary = count.map(|count| {
+        if !browse.is_editing_block_filter()
+            && let Some(query) = query
+        {
+            let heading = workspace::primary_section(area).heading;
+            let suffix = format!(" · {count}");
+            let query_width = usize::from(heading.width).saturating_sub(
+                Line::from("Blocks  ").width() + Line::from(suffix.as_str()).width(),
+            );
+            format!("{}{suffix}", applied_filter_label(query, query_width))
+        } else {
+            count
+        }
+    });
     let content =
-        workspace::render_primary_heading(frame, area, "Blocks", count.as_deref(), color_theme);
-    if !browse.is_editing_block_filter()
-        && let (Some(query), Some(count)) = (query, count.as_deref())
-    {
-        let heading = workspace::primary_section(area).heading;
-        let query_start = Line::from("Blocks  ").width() as u16;
-        let count_width = Line::from(count).width() as u16;
-        let query_area = Rect::new(
-            heading.x + query_start,
-            heading.y,
-            heading.width.saturating_sub(query_start + count_width + 2),
-            heading.height,
-        );
-        frame.render_widget(
-            Paragraph::new(applied_filter_label(query, usize::from(query_area.width)))
-                .style(Style::new().fg(color_theme.muted)),
-            query_area,
-        );
-    }
+        workspace::render_primary_heading(frame, area, "Blocks", secondary.as_deref(), color_theme);
     let rows = if browse.block_count() == 0 {
         vec![Line::styled(
             "No matching blocks",
