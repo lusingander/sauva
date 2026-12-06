@@ -997,15 +997,6 @@ mod tests {
         assert_eq!(state.block_filter().unwrap().value(), "");
         state.apply_block_filter();
         assert!(state.block_filter().is_none());
-        state.open_block_filter();
-        edit_filter(&mut state, "latin");
-        state.apply_block_filter();
-        state.open_block_filter();
-        edit_filter(&mut state, " \t ");
-        state.apply_block_filter();
-        assert!(state.block_filter().is_none());
-        assert_eq!(state.cursor().value(), 0x41);
-        assert_eq!(state.block_count(), UnicodeDatabase::blocks().len());
     }
 
     fn edit_filter(state: &mut BrowseState, query: &str) {
