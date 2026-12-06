@@ -1360,11 +1360,14 @@ fn filters_blocks_and_returns_through_help_resizes_and_code_points() -> termlens
             && screen.row_text(3).contains("Latin-1 Supplement")
             && footer_contains(screen, &["Esc Clear", "F1 Help"])
     })?;
+    terminal.send(Key::Char('G'))?;
+    terminal.wait_until(|screen| screen.row_text(0).contains("U+1DF00"))?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
         screen.row_text(2).trim_start().starts_with("Blocks")
             && !screen.row_text(2).contains("Filter:")
-            && screen.row_text(0).contains("U+0041")
+            && screen.row_text(0).contains("U+1DF00")
+            && screen.contains("01DF00–01DFFF  Latin Extended-G")
             && footer_contains(screen, &["/ Filter", "Esc Close"])
     })?;
     terminal.send(Key::Esc)?;
@@ -1441,7 +1444,7 @@ fn block_filter_uses_custom_bindings_and_input_cursor_without_changing_search()
     terminal.wait_until(|screen| {
         screen.row_text(2).trim_start().starts_with("Blocks")
             && !screen.row_text(2).contains("Filter:")
-            && screen.row_text(0).contains("U+0041")
+            && screen.row_text(0).contains("U+2190")
             && footer_contains(screen, &["F5 Close"])
     })?;
     terminal.send(Key::Char('f'))?;
