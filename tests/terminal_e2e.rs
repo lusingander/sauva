@@ -1290,51 +1290,82 @@ fn filters_blocks_and_returns_through_help_resizes_and_code_points() -> termlens
         screen.row_text(0).contains("Browse / Blocks") && footer_contains(screen, &["/ Filter"])
     })?;
     terminal.send(Key::Char('/'))?;
-    terminal.wait_until(|screen| screen.row_text(2).contains("Filter"))?;
+    terminal.wait_until(|screen| footer_contains(screen, &["Enter Apply"]))?;
+    terminal.send(Key::Enter)?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).trim_start().starts_with("Blocks")
+            && !screen.contains("Filter:")
+            && footer_contains(screen, &["/ Filter", "Esc Close"])
+    })?;
+    terminal.send(Key::Char('/'))?;
+    terminal.wait_until(|screen| footer_contains(screen, &["Enter Apply"]))?;
     terminal.send_str("latinx")?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("latinx") && screen.contains("No matching blocks")
+    })?;
+    terminal.send(Key::Enter)?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Filter: latinx")
+            && screen.contains("No matching blocks")
+            && footer_contains(screen, &["/ Filter", "Esc Clear"])
+    })?;
+    terminal.send(Key::Char('/'))?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Filter  latinx") && footer_contains(screen, &["Enter Apply"])
     })?;
     terminal.send(Key::Backspace)?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("Filter  latin")
             && !screen.row_text(2).contains("latinx")
-            && screen.row_text(0).contains("U+0000")
             && !screen.contains("No matching blocks")
     })?;
+    terminal.send(Key::Down)?;
     terminal.send(Key::Ctrl('n'))?;
-    terminal.wait_until(|screen| screen.row_text(0).contains("U+0080"))?;
     terminal.send(Key::F(1))?;
-    terminal.wait_until(|screen| screen.contains("Keybindings · Filter Blocks"))?;
+    terminal.wait_until(|screen| {
+        screen.contains("Keybindings · Filter Blocks")
+            && screen.contains("Apply the filter")
+            && !screen.contains("Select the next block")
+    })?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("Filter  latin") && screen.row_text(0).contains("U+0080")
+        screen.row_text(2).contains("Filter  latin")
+            && screen.row_text(0).contains("U+0000")
+            && footer_contains(screen, &["Enter Apply"])
     })?;
     resize_and_wait(&mut terminal, 60, 16, |screen| {
         screen.row_text(2).contains("Filter  latin")
             && !screen.contains("Selection")
-            && footer_contains(screen, &["Esc Cancel", "F1 Help"])
+            && footer_contains(screen, &["Enter Apply", "Esc Clear", "F1 Help"])
     })?;
+    terminal.send(Key::Enter)?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Blocks  Filter: latin")
+            && footer_contains(screen, &["/ Filter", "Esc Clear"])
+    })?;
+    terminal.send(Key::Char('j'))?;
+    terminal.wait_until(|screen| screen.row_text(0).contains("U+0080"))?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
         screen.contains("Block Code Points") && screen.row_text(0).contains("U+0080")
     })?;
     terminal.send(Key::Backspace)?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("Filter  latin")
+        screen.row_text(2).contains("Blocks  Filter: latin")
             && screen.row_text(0).contains("U+0080")
-            && footer_contains(screen, &["Esc Cancel"])
+            && footer_contains(screen, &["/ Filter", "Esc Clear"])
     })?;
     resize_and_wait(&mut terminal, 100, 30, |screen| {
         screen.contains("Selection")
             && screen.row_text(3).contains("Latin-1 Supplement")
-            && footer_contains(screen, &["Esc Cancel", "F1 Help"])
+            && footer_contains(screen, &["Esc Clear", "F1 Help"])
     })?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
         screen.row_text(2).trim_start().starts_with("Blocks")
+            && !screen.row_text(2).contains("Filter:")
             && screen.row_text(0).contains("U+0041")
-            && footer_contains(screen, &["/ Filter"])
+            && footer_contains(screen, &["/ Filter", "Esc Close"])
     })?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
@@ -1358,9 +1389,9 @@ fn block_filter_uses_custom_bindings_and_input_cursor_without_changing_search()
         search = ['s']
         [keybindings.browse_block]
         filter = ['f']
+        close = ['f5']
         [keybindings.browse_block_filter]
-        move_down = ['ctrl-j']
-        activate = ['f3']
+        apply = ['f3']
         close = ['f4']
     "#,
     )?;
@@ -1372,38 +1403,57 @@ fn block_filter_uses_custom_bindings_and_input_cursor_without_changing_search()
     )?;
     terminal.wait_until(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
     terminal.send(Key::Char('b'))?;
-    terminal.wait_until(|screen| footer_contains(screen, &["f Filter"]))?;
+    terminal.wait_until(|screen| footer_contains(screen, &["f Filter", "F5 Close"]))?;
     terminal.send(Key::Char('f'))?;
     terminal.wait_until(|screen| screen.row_text(2).contains("Filter  |"))?;
     terminal.send_str("arrows")?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("Filter  arrows|") && screen.row_text(0).contains("U+2190")
+        screen.row_text(2).contains("Filter  arrows|")
+            && footer_contains(screen, &["F3 Apply", "F4 Clear"])
     })?;
-    terminal.send(Key::Ctrl('j'))?;
-    terminal.wait_until(|screen| screen.row_text(0).contains("U+27F0"))?;
+    terminal.send(Key::Enter)?;
     terminal.send(Key::F(1))?;
     terminal.wait_until(|screen| {
         screen.contains("Keybindings · Filter Blocks")
-            && screen.contains("Ctrl-j")
+            && screen.contains("Apply the filter")
             && screen.contains("F3")
             && screen.contains("F4")
     })?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("Filter  arrows|") && screen.row_text(0).contains("U+27F0")
+        screen.row_text(2).contains("Filter  arrows|") && footer_contains(screen, &["F3 Apply"])
+    })?;
+    terminal.send(Key::F(3))?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Blocks  Filter: arrows")
+            && !screen.row_text(2).contains('|')
+            && footer_contains(screen, &["f Filter", "F5 Clear"])
+    })?;
+    terminal.send(Key::Char('f'))?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Filter  arrows|") && footer_contains(screen, &["F3 Apply"])
+    })?;
+    terminal.send_str("x")?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Filter  arrowsx|") && screen.contains("No matching blocks")
     })?;
     terminal.send(Key::F(4))?;
     terminal.wait_until(|screen| {
         screen.row_text(2).trim_start().starts_with("Blocks")
+            && !screen.row_text(2).contains("Filter:")
             && screen.row_text(0).contains("U+0041")
+            && footer_contains(screen, &["F5 Close"])
     })?;
     terminal.send(Key::Char('f'))?;
     terminal.wait_until(|screen| screen.row_text(2).contains("Filter  |"))?;
     terminal.send_str("arrows")?;
-    terminal.wait_until(|screen| {
-        screen.row_text(2).contains("Filter  arrows|") && screen.row_text(0).contains("U+2190")
-    })?;
+    terminal.wait_until(|screen| screen.row_text(2).contains("Filter  arrows|"))?;
     terminal.send(Key::F(3))?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Blocks  Filter: arrows")
+            && footer_contains(screen, &["F5 Clear"])
+    })?;
+    terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| screen.contains("Block Code Points"))?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
@@ -1412,14 +1462,19 @@ fn block_filter_uses_custom_bindings_and_input_cursor_without_changing_search()
     terminal.send(Key::Char('b'))?;
     terminal.wait_until(|screen| {
         screen.row_text(2).trim_start().starts_with("Blocks")
-            && footer_contains(screen, &["f Filter"])
+            && !screen.row_text(2).contains("Filter:")
+            && footer_contains(screen, &["f Filter", "F5 Close"])
     })?;
-    terminal.send(Key::Esc)?;
+    terminal.send(Key::F(5))?;
     terminal.wait_until(|screen| screen.row_text(0).contains("Inspector"))?;
     terminal.send(Key::Char('s'))?;
     terminal.wait_until(|screen| screen.contains("Search by name or alias"))?;
-    terminal.send(Key::Esc)?;
-    terminal.wait_until(|screen| screen.row_text(0).contains("Inspector"))?;
+    terminal.send_str("U+2192")?;
+    terminal.wait_until(|screen| screen.contains("RIGHTWARDS ARROW"))?;
+    terminal.send(Key::Enter)?;
+    terminal.wait_until(|screen| {
+        screen.row_text(0).contains("Inspector") && screen.contains("RIGHTWARDS ARROW")
+    })?;
     quit(&mut terminal)?;
     Ok(())
 }
