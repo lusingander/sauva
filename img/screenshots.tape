@@ -56,7 +56,7 @@ Sleep 100ms
 Type "q"
 Sleep 100ms
 
-# Block name filter.
+# Apply the Block name filter before capturing the list.
 
 Type@1ms "./target/release/sauva --graphics iterm2 U+0180"
 Enter
@@ -68,6 +68,8 @@ Type "b"
 Sleep 300ms
 Type "/"
 Type@100ms "latin"
+Sleep 300ms
+Enter
 Sleep 300ms
 
 Screenshot "./img/block-filter.png"
