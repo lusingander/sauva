@@ -274,6 +274,11 @@ fn update_browser(state: &mut AppState, action: Action) {
             .as_mut()
             .expect("the browser view always has browse state")
             .open_block_filter(),
+        Action::ApplyBlockFilter => state
+            .browse
+            .as_mut()
+            .expect("the browser view always has browse state")
+            .apply_block_filter(),
         Action::CloseBlockFilter => state
             .browse
             .as_mut()

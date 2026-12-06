@@ -56,6 +56,7 @@ pub enum Action {
     MoveBrowser(BrowseMove),
     ResizeBrowserViewport(usize),
     OpenBlockFilter,
+    ApplyBlockFilter,
     CloseBlockFilter,
     EditBlockFilter(InputRequest),
     OpenSearch,
@@ -1315,6 +1316,9 @@ mod tests {
         }
         assert_eq!(state.selected().value(), 0x41);
         update(&mut state, Action::AdvanceBrowser);
+        assert_eq!(state.browse().unwrap().level(), BrowseLevel::Block);
+        update(&mut state, Action::ApplyBlockFilter);
+        update(&mut state, Action::AdvanceBrowser);
         assert!(state.browse().unwrap().is_block_table());
         update(&mut state, Action::BackBrowser);
         assert_eq!(
@@ -1340,6 +1344,8 @@ mod tests {
             Action::EditBlockFilter(InputRequest::InsertChar('x')),
         );
         update(&mut state, Action::ToggleHelp);
+        update(&mut state, Action::ApplyBlockFilter);
+        assert!(state.browse().unwrap().is_editing_block_filter());
         update(&mut state, Action::CloseBlockFilter);
         update(
             &mut state,
