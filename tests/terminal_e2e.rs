@@ -1330,7 +1330,7 @@ fn filters_blocks_and_returns_through_help_resizes_and_code_points() -> termlens
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("Filter  latin")
-            && screen.row_text(0).contains("U+0000")
+            && screen.row_text(0).contains("10 blocks")
             && footer_contains(screen, &["Enter Apply"])
     })?;
     resize_and_wait(&mut terminal, 60, 16, |screen| {
@@ -1341,6 +1341,7 @@ fn filters_blocks_and_returns_through_help_resizes_and_code_points() -> termlens
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("Filter: latin")
+            && screen.row_text(0).contains("U+0000")
             && footer_contains(screen, &["/ Filter", "Esc Clear"])
     })?;
     terminal.send(Key::Char('j'))?;

@@ -2,7 +2,7 @@
 source: src/ui/render.rs
 expression: "render_to_text(&state, width, height)"
 ---
- sauva / Browse / Blocks                                                                     U+0041
+ sauva / Browse / Blocks                                                                 346 blocks
 
  Filter                                                     │ Selection
 ─────────────────────────────────────────────────────────── │  No block selected

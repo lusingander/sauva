@@ -192,9 +192,10 @@ fn header_status(state: &AppState) -> String {
         View::Normalization => state.normalization().unwrap().form().label().to_owned(),
         View::Browser => state.browse().map_or_else(String::new, |browse| {
             if browse.level() == crate::browser::BrowseLevel::Block
-                && browse.selected_block().is_none()
+                && (browse.is_editing_block_filter() || browse.selected_block().is_none())
             {
-                "0 blocks".to_owned()
+                let count = browse.block_count();
+                format!("{count} {}", if count == 1 { "block" } else { "blocks" })
             } else {
                 browse.cursor().to_string()
             }
@@ -402,8 +403,17 @@ mod tests {
                     .any(|cell| cell.bg == theme.selection.bg)
             );
             let editing_height = state.browse().unwrap().visible_list_items().unwrap().len();
+            let editing_text = render_to_text(&state, width, height);
+            assert!(
+                editing_text
+                    .lines()
+                    .next()
+                    .unwrap()
+                    .trim_end()
+                    .ends_with(&format!("{} blocks", state.browse().unwrap().block_count()))
+            );
             if width >= 100 {
-                assert!(render_to_text(&state, width, height).contains("No block selected"));
+                assert!(editing_text.contains("No block selected"));
             }
 
             update(&mut state, Action::ApplyBlockFilter);
@@ -411,6 +421,13 @@ mod tests {
             let applied = render_to_buffer(&state, width, height, &theme);
             assert_eq!(applied[(3, 3)].bg, theme.selection.bg);
             let text = render_to_text(&state, width, height);
+            assert!(
+                text.lines()
+                    .next()
+                    .unwrap()
+                    .trim_end()
+                    .ends_with(&state.browse().unwrap().cursor().to_string())
+            );
             let heading = text
                 .lines()
                 .nth(2)
