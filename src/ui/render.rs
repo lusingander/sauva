@@ -170,7 +170,7 @@ fn header_status(state: &AppState) -> String {
     match state.view() {
         View::Inspector => String::new(),
         View::Bookmarks => String::new(),
-        View::Normalization => state.normalization().unwrap().form().label().to_owned(),
+        View::Normalization => String::new(),
         View::Browser => String::new(),
         View::Search => String::new(),
         View::Sequence => String::new(),

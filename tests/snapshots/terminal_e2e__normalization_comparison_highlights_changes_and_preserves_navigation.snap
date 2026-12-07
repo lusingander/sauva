@@ -3,7 +3,7 @@ source: tests/terminal_e2e.rs
 expression: screen.with_styles()
 ---
 size: 100x30  cursor: hidden
- sauva / Sequence / Normalization                                                              NFKC
+ sauva / Sequence / Normalization
 
  Original                                                                   7 CP · 18 Bytes · 4 GC
   Á␠①👩‍💻
@@ -35,7 +35,7 @@ size: 100x30  cursor: hidden
  k/j Form  Enter Inspect  y Copy  Y Copy...  BS/Esc Sequence  q Quit                        F1 Help
 
 styles:
-0: 0-5 fg=6 bold; 95-99 fg=8
+0: 0-5 fg=6 bold; 99 fg=8
 2: 1-8 fg=4 bold; 9-97 fg=8
 3: 2 fg=0 bg=3 underline; 4 fg=0 bg=3 underline
 4: 2-14 fg=0 bg=3 underline; 15-22 fg=8; 23-28 fg=0 bg=3 underline; 29-51 fg=8

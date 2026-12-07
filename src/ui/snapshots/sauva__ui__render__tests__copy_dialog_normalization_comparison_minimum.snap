@@ -2,7 +2,7 @@
 source: src/ui/render.rs
 expression: text
 ---
- sauva / Sequence / Normalization                      NFKC
+ sauva / Sequence / Normalization
 
  Original                            3 CP · 6 Bytes · 2 GC
   Áﬃ

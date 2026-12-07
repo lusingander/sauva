@@ -2,7 +2,7 @@
 source: src/ui/render.rs
 expression: "render_to_text(&state, MINIMUM_SIZE.0, MINIMUM_SIZE.1)"
 ---
- sauva / Sequence / Normalization                       NFC
+ sauva / Sequence / Normalization
 
  Original                   1104 CP · 1107 Bytes · 1103 GC
   … I␠Á␠①␠tail␠tail␠tail␠tail␠tail␠tail␠tail␠tail␠tail␠t …

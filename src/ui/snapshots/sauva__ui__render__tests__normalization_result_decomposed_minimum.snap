@@ -4,7 +4,7 @@ expression: "render_to_text(&state, 60, 16)"
 ---
  sauva / Sequence / NFD Result
 
- Original         2 CP   NFD Result            4 CP · 2 GC
+ Original  2 CP · 2 GC   NFD Result            4 CP · 2 GC
   1 •  1  U+00E9          1 ┌  1  U+0065    e — LATIN SMA
   2 •  2  U+00E9            └  2  U+0301    ◌́ — COMBINING
                           2 ┌  3  U+0065    e — LATIN SMA

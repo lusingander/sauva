@@ -956,7 +956,9 @@ fn normalization_comparison_highlights_changes_and_preserves_navigation() -> ter
     terminal.send(Key::Down)?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
-        screen.contains("NFKC Result 3/6 / Inspector") && screen.contains("DIGIT ONE")
+        screen.row_text(0).contains("NFKC Result / Inspector")
+            && screen.row_text(2).contains(" · 3/6")
+            && screen.contains("DIGIT ONE")
     })?;
     terminal.send(Key::Backspace)?;
     terminal.wait_until(|screen| selected_sequence_point(screen, 3, "U+0031"))?;
@@ -966,7 +968,10 @@ fn normalization_comparison_highlights_changes_and_preserves_navigation() -> ter
     })?;
     terminal.send(Key::Enter)?;
     terminal.send(Key::Enter)?;
-    terminal.wait_until(|screen| screen.contains("NFKC Result 3/6 / Inspector"))?;
+    terminal.wait_until(|screen| {
+        screen.row_text(0).contains("NFKC Result / Inspector")
+            && screen.row_text(2).contains(" · 3/6")
+    })?;
     terminal.send(Key::Backspace)?;
     terminal.wait_until(|screen| selected_sequence_point(screen, 3, "U+0031"))?;
     terminal.send(Key::Esc)?;
@@ -1002,7 +1007,10 @@ fn normalization_fits_the_minimum_terminal_and_opens_single_point_results() -> t
         screen.contains("Sequence / NFC Result") && screen.contains("1 CP · 1 GC")
     })?;
     terminal.send(Key::Enter)?;
-    terminal.wait_until(|screen| screen.contains("NFC Result 1/1 / Inspector"))?;
+    terminal.wait_until(|screen| {
+        screen.row_text(0).contains("NFC Result / Inspector")
+            && screen.row_text(2).contains(" · 1/1")
+    })?;
     terminal.send(Key::Backspace)?;
     terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+00C1"))?;
     terminal.send(Key::Esc)?;

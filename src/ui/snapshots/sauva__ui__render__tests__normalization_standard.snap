@@ -2,7 +2,7 @@
 source: src/ui/render.rs
 expression: "render_to_text(&state, STANDARD_SIZE.0, STANDARD_SIZE.1)"
 ---
- sauva / Sequence / Normalization                                                              NFKC
+ sauva / Sequence / Normalization
 
  Original                                                                   7 CP · 18 Bytes · 4 GC
   Á␠①👩‍💻

@@ -13,10 +13,9 @@ use crate::{
 };
 
 fn original_width(original: &TextAnalysis) -> u16 {
-    // Padding, boundary gutter, CP position, spacing and the longest U+XXXXXX.
-    (19 + original.code_points().len().to_string().len()
-        + original.graphemes().len().to_string().len())
-    .max(24) as u16
+    // Fit both the compact CP/GC heading and all position and scalar columns.
+    (22 + original.code_points().len().to_string().len()
+        + original.graphemes().len().to_string().len()) as u16
 }
 
 pub fn viewport_heights(area: Rect, state: &AppState) -> (usize, usize) {
@@ -52,10 +51,12 @@ fn render_original(frame: &mut Frame, area: Rect, state: &AppState, theme: &Colo
     let original = state.original_sequence().unwrap().analysis();
     let comparison = state.normalization().unwrap().comparison();
     let count = original.code_points().len();
-    let counts = format!("{count} CP");
-    let secondary = (8 + 1 + counts.len() <= usize::from(area.width.saturating_sub(3)))
-        .then_some(counts.as_str());
-    let content = workspace::render_primary_heading(frame, area, "Original", secondary, theme);
+    let counts = sequence::count_label(
+        original,
+        "Original",
+        workspace::primary_section(area).heading.width,
+    );
+    let content = workspace::render_primary_heading(frame, area, "Original", Some(&counts), theme);
     let selected = comparison.original_selection(original);
     let marked = if selected.is_empty() {
         0..0
@@ -115,7 +116,7 @@ mod tests {
     fn original_columns_fit_all_positions_and_scalar_notations() {
         for (source, expected_width, result_height) in [
             ("A\u{0301}".to_owned(), 24, 13),
-            ("\u{10ffff}".repeat(10_000), 29, 8),
+            ("\u{10ffff}".repeat(10_000), 32, 8),
         ] {
             let original = TextAnalysis::new(source);
             let width = original_width(&original);
@@ -124,6 +125,10 @@ mod tests {
             assert_eq!(panes.result.height, result_height);
             assert!(panes.result.width >= 32);
             let content = workspace::primary_section(panes.original).content;
+            let heading_width = workspace::primary_section(panes.original).heading.width;
+            let counts = sequence::count_label(&original, "Original", heading_width);
+            assert!(counts.contains("GC") || counts.contains("grapheme"));
+            assert!(8 + 2 + Line::from(counts).width() <= usize::from(heading_width));
             let gutter_width = original.graphemes().len().to_string().len() as u16 + 3;
             let row = selectable_list_line(
                 Line::from(format!("{}  U+10FFFF", original.code_points().len())),

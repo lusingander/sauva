@@ -6,7 +6,7 @@ use crate::{
     app::AppState,
     sequence::SequenceState,
     ui::{
-        layout,
+        layout, normalization_result,
         scrollbar::{self, ViewportScrollbar},
         selectable_list_line, selection_preview,
         theme::ColorTheme,
@@ -17,7 +17,7 @@ use crate::{
 
 pub fn render(frame: &mut Frame, area: Rect, state: &AppState, color_theme: &ColorTheme) {
     if state.showing_normalization_result() {
-        super::normalization_result::render(frame, area, state, color_theme);
+        normalization_result::render(frame, area, state, color_theme);
         return;
     }
     let layout = layout::sequence(area);
@@ -51,24 +51,11 @@ pub fn render_list(
 ) {
     let count = sequence.code_points().len();
     let grapheme_count = sequence.analysis().graphemes().len();
-    let grapheme_unit = if grapheme_count == 1 {
-        "grapheme"
-    } else {
-        "graphemes"
-    };
-    let code_point_unit = if count == 1 {
-        "code point"
-    } else {
-        "code points"
-    };
-    let count_label = format!("{count} {code_point_unit} · {grapheme_count} {grapheme_unit}");
-    let count_label = if title.len() + 1 + Line::from(count_label.as_str()).width()
-        > usize::from(area.width.saturating_sub(3))
-    {
-        format!("{count} CP · {grapheme_count} GC")
-    } else {
-        count_label
-    };
+    let count_label = count_label(
+        sequence.analysis(),
+        title,
+        workspace::primary_section(area).heading.width,
+    );
     let content =
         workspace::render_primary_heading(frame, area, title, Some(&count_label), color_theme);
     let position_width = count.to_string().len();
@@ -119,6 +106,27 @@ pub fn render_list(
         ViewportScrollbar::new(count, visible).style(color_theme.border_style()),
         scrollbar::area_for_primary(frame.area(), area, content),
     );
+}
+
+pub fn count_label(analysis: &TextAnalysis, title: &str, width: u16) -> String {
+    let count = analysis.code_points().len();
+    let graphemes = analysis.graphemes().len();
+    let code_point_unit = if count == 1 {
+        "code point"
+    } else {
+        "code points"
+    };
+    let grapheme_unit = if graphemes == 1 {
+        "grapheme"
+    } else {
+        "graphemes"
+    };
+    let label = format!("{count} {code_point_unit} · {graphemes} {grapheme_unit}");
+    if Line::from(title).width() + 2 + Line::from(label.as_str()).width() > usize::from(width) {
+        format!("{count} CP · {graphemes} GC")
+    } else {
+        label
+    }
 }
 
 pub fn grapheme_gutter(
