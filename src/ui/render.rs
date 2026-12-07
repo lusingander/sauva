@@ -101,6 +101,7 @@ fn header_location(state: &AppState, context: Context) -> String {
         Context::BrowsePlane => "Browse / Planes".to_owned(),
         Context::BrowseRange => "Browse / Ranges".to_owned(),
         Context::BrowseBlock | Context::BrowseBlockFilter => "Browse / Blocks".to_owned(),
+        Context::BookmarksFilter => "Bookmarks".to_owned(),
         Context::BrowseCodePoints => "Browse / Code Points".to_owned(),
         Context::NormalizationResult => format!(
             "Sequence / {} Result",
@@ -178,9 +179,13 @@ fn render_footer(
     let content = help::footer(
         context,
         state.has_inspector_parent(),
-        state
-            .browse()
-            .is_some_and(|browse| browse.block_filter().is_some()),
+        match context {
+            Context::Bookmarks => state.bookmarks().filter().is_some(),
+            Context::BrowseBlock => state
+                .browse()
+                .is_some_and(|browse| browse.block_filter().is_some()),
+            _ => false,
+        },
         state.copy_dialog().and_then(|_| state.copy_source()),
         area.width,
         keymap,

@@ -95,7 +95,9 @@ pub fn update(state: &mut AppState, action: Action) {
         Action::ToggleBookmark if !state.help.is_open() => {
             let code_point = match state.view {
                 View::Inspector => Some(state.selected),
-                View::Bookmarks => state.bookmarks.selected().map(Bookmark::code_point),
+                View::Bookmarks if !state.bookmarks.is_editing_filter() => {
+                    state.bookmarks.selected().map(Bookmark::code_point)
+                }
                 _ => None,
             };
             if let Some(code_point) = code_point {
@@ -367,33 +369,37 @@ fn update_search(state: &mut AppState, action: Action) {
 }
 
 fn update_bookmarks(state: &mut AppState, action: Action) {
+    if state.help.is_open() {
+        return;
+    }
+    let previous_preview = state.preview_code_point();
     match action {
-        Action::SwitchBookmarkSort if !state.help.is_open() => state.bookmarks.switch_sort(),
+        Action::OpenBookmarkFilter => state.bookmarks.open_filter(),
+        Action::ApplyBookmarkFilter => state.bookmarks.apply_filter(),
+        Action::CloseBookmarkFilter => state.bookmarks.close_filter(),
+        Action::EditBookmarkFilter(request) => state.bookmarks.edit_filter(request),
+        _ if state.bookmarks.is_editing_filter() => {}
+        Action::SwitchBookmarkSort => state.bookmarks.switch_sort(),
         Action::CloseBookmarks => {
-            let previous_preview = state.preview_code_point();
             if let Some(origin) = state.bookmark_origin.take() {
                 select_code_point(state, origin);
             }
             state.inspecting_bookmark = false;
             state.view = View::Inspector;
-            refresh_preview_for_change(state, previous_preview);
         }
         Action::MoveBookmarks(movement) => {
-            let previous_preview = state.preview_code_point();
             state.bookmarks.move_selection(movement);
-            refresh_preview_for_change(state, previous_preview);
         }
         Action::InspectBookmark => {
             if let Some(entry) = state.bookmarks.selected() {
-                let previous_preview = state.preview_code_point();
                 select_code_point(state, entry.code_point());
                 state.inspecting_bookmark = true;
                 state.view = View::Inspector;
-                refresh_preview_for_change(state, previous_preview);
             }
         }
         _ => {}
     }
+    refresh_preview_for_change(state, previous_preview);
 }
 
 fn update_sequence(state: &mut AppState, action: Action) {

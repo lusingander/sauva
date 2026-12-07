@@ -53,6 +53,7 @@ pub enum Context {
     Property,
     Search,
     Bookmarks,
+    BookmarksFilter,
     Sequence,
     Normalization,
     NormalizationResult,
@@ -73,6 +74,7 @@ impl Context {
             Self::Property => "property",
             Self::Search => "search",
             Self::Bookmarks => "bookmarks",
+            Self::BookmarksFilter => "bookmarks_filter",
             Self::Sequence => "sequence",
             Self::Normalization => "normalization",
             Self::NormalizationResult => "normalization_result",
@@ -342,6 +344,9 @@ pub struct Keybindings {
     bookmarks: BookmarkKeybindings,
     #[garde(dive)]
     #[nested]
+    bookmarks_filter: BookmarkFilterKeybindings,
+    #[garde(dive)]
+    #[nested]
     sequence: SequenceKeybindings,
     #[garde(dive)]
     #[nested]
@@ -380,6 +385,7 @@ impl Keybindings {
         self.property.append_bindings(&mut bindings);
         self.search.append_bindings(&mut bindings);
         self.bookmarks.append_bindings(&mut bindings);
+        self.bookmarks_filter.append_bindings(&mut bindings);
         self.sequence.append_bindings(&mut bindings);
         self.normalization.append_bindings(&mut bindings);
         self.normalization_result.append_bindings(&mut bindings);
@@ -480,6 +486,12 @@ keybinding_context!(BookmarkKeybindings, Context::Bookmarks, {
     activate => (Command::Activate, ["enter"]),
     toggle_bookmark => (Command::ToggleBookmark, ["m"]),
     switch_sort => (Command::SwitchSort, ["s"]),
+    filter => (Command::OpenFilter, ["/"]),
+});
+
+keybinding_context!(BookmarkFilterKeybindings, Context::BookmarksFilter, {
+    apply => (Command::ApplyFilter, ["enter"]),
+    close => (Command::Close, ["esc"]),
 });
 
 keybinding_context!(SequenceKeybindings, Context::Sequence, {
@@ -891,6 +903,7 @@ impl ResolvedKeymap {
             Context::Property,
             Context::Search,
             Context::Bookmarks,
+            Context::BookmarksFilter,
             Context::Sequence,
             Context::Normalization,
             Context::NormalizationResult,
@@ -921,7 +934,12 @@ impl ResolvedKeymap {
     }
 
     fn validate_text_input_conflicts(&self) -> Result<(), KeybindingError> {
-        for context in [Context::Global, Context::Search, Context::BrowseBlockFilter] {
+        for context in [
+            Context::Global,
+            Context::Search,
+            Context::BrowseBlockFilter,
+            Context::BookmarksFilter,
+        ] {
             for command in ALL_COMMANDS {
                 for key in self.keys_for(context, command) {
                     if to_input_request(&key.as_press_event()).is_some() {
@@ -1542,6 +1560,14 @@ mod tests {
             r#"
                 [browse_block_filter]
                 close = ["backspace"]
+            "#,
+            r#"
+                [bookmarks_filter]
+                apply = ["s"]
+            "#,
+            r#"
+                [bookmarks_filter]
+                close = ["delete"]
             "#,
         ] {
             assert!(matches!(

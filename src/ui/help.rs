@@ -186,7 +186,7 @@ fn about_document(
 pub fn footer(
     context: Context,
     has_inspector_parent: bool,
-    has_block_filter: bool,
+    has_filter: bool,
     copy_source: Option<CopySource<'_>>,
     width: u16,
     keymap: &ResolvedKeymap,
@@ -195,8 +195,8 @@ pub fn footer(
     let mut items = short_help_items(context, has_inspector_parent)
         .into_iter()
         .map(|mut item| {
-            if context == Context::BrowseBlock
-                && has_block_filter
+            if matches!(context, Context::BrowseBlock | Context::Bookmarks)
+                && has_filter
                 && item.commands == [Command::Close]
             {
                 item.description = "Clear";
@@ -265,7 +265,10 @@ fn document(
         .flatten()
         .collect::<Vec<_>>();
 
-    if matches!(context, Context::Search | Context::BrowseBlockFilter) {
+    if matches!(
+        context,
+        Context::Search | Context::BrowseBlockFilter | Context::BookmarksFilter
+    ) {
         lines.push(Line::default());
         lines.extend(wrap_plain_text(
             "Type normally to edit the query; command keys take precedence.",
@@ -430,7 +433,16 @@ fn help_items(context: Context, has_inspector_parent: bool) -> Vec<HelpItem> {
             item(C::Activate, "Inspect the selected code point"),
             item(C::ToggleBookmark, "Remove the selected bookmark"),
             item(C::SwitchSort, "Switch sort order"),
-            item(C::Close, "Return to the Inspector"),
+            item(C::OpenFilter, "Edit the bookmark filter"),
+            item(C::Close, "Clear the filter or return to the Inspector"),
+            item(C::Quit, "Quit"),
+        ],
+        Context::BookmarksFilter => vec![
+            item(
+                C::ApplyFilter,
+                "Apply the filter and return to the bookmark list",
+            ),
+            item(C::Close, "Clear the filter and restore the bookmark list"),
             item(C::Quit, "Quit"),
         ],
         Context::Search => vec![
@@ -623,6 +635,7 @@ fn short_help_items(context: Context, has_inspector_parent: bool) -> Vec<ShortHe
             short(&[C::Activate], "Inspect", 0),
             short(&[C::ToggleBookmark], "Remove", 0),
             short(&[C::SwitchSort], "Sort", 1),
+            short(&[C::OpenFilter], "Filter", 0),
             short(&[C::Close], "Close", 0),
             short(&[C::Quit], "Quit", 3),
         ],
@@ -691,7 +704,7 @@ fn short_help_items(context: Context, has_inspector_parent: bool) -> Vec<ShortHe
             short(&[C::Close], "Close", 0),
             short(&[C::Quit], "Quit", 2),
         ],
-        Context::BrowseBlockFilter => vec![
+        Context::BrowseBlockFilter | Context::BookmarksFilter => vec![
             short(&[C::ApplyFilter], "Apply", 0),
             short(&[C::Close], "Clear", 0),
             short(&[C::Quit], "Quit", 2),
@@ -793,6 +806,7 @@ pub fn context_label(context: Context) -> &'static str {
         Context::Property => "Property",
         Context::Search => "Search",
         Context::Bookmarks => "Bookmarks",
+        Context::BookmarksFilter => "Filter Bookmarks",
         Context::Sequence => "Sequence",
         Context::Normalization => "Normalization",
         Context::NormalizationResult => "Normalization Result",
