@@ -1,0 +1,34 @@
+---
+source: src/ui/render.rs
+expression: buffer_to_text(&buffer)
+---
+ sauva / Bookmarks
+
+ Filter  no matches                                         │ Selection
+─────────────────────────────────────────────────────────── │  No bookmark selected
+ Bookmarks                  0 / 9 bookmarks · Newest first  │
+  No matching bookmarks                                     │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+
+ Enter Apply  Esc Clear  C-c Quit                                                           F1 Help

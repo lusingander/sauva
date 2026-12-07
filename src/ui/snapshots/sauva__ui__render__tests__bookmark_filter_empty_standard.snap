@@ -1,0 +1,34 @@
+---
+source: src/ui/render.rs
+expression: buffer_to_text(&buffer)
+---
+ sauva / Bookmarks
+
+ Filter                                                     │ Selection
+─────────────────────────────────────────────────────────── │  No bookmark selected
+ Bookmarks                  9 / 9 bookmarks · Newest first  │
+   A   U+0041    LATIN CAPITAL LETTER A                     │
+   B   U+0042    LATIN CAPITAL LETTER B                     │
+   C   U+0043    LATIN CAPITAL LETTER C                     │
+   D   U+0044    LATIN CAPITAL LETTER D                     │
+   E   U+0045    LATIN CAPITAL LETTER E                     │
+   F   U+0046    LATIN CAPITAL LETTER F                     │
+   G   U+0047    LATIN CAPITAL LETTER G                     │
+   H   U+0048    LATIN CAPITAL LETTER H                     │
+   →   U+2192    RIGHTWARDS ARROW                           │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+                                                            │
+
+ Enter Apply  Esc Clear  C-c Quit                                                           F1 Help

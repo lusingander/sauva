@@ -42,6 +42,7 @@ pub struct SearchLayout {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BookmarkLayout {
+    pub input: Option<Rect>,
     pub list: Rect,
     pub preview: Option<Rect>,
     pub summary: Option<Rect>,
@@ -119,28 +120,33 @@ pub fn sequence(area: Rect) -> BrowserLayout {
     flexible_primary_and_auxiliary(area)
 }
 
-pub fn bookmarks(area: Rect) -> BookmarkLayout {
+pub fn bookmarks(area: Rect, editing_filter: bool) -> BookmarkLayout {
     let panes = flexible_primary_and_auxiliary(area);
-    if panes.context.is_some() {
-        BookmarkLayout {
-            list: panes.navigator,
-            preview: panes.context,
-            summary: None,
-        }
+    let (list, summary) = if panes.context.is_some() {
+        (panes.navigator, None)
     } else {
         let [list, summary] =
             Layout::vertical([Constraint::Min(1), Constraint::Length(5)]).areas(area);
-        BookmarkLayout {
-            list,
-            preview: None,
-            summary: Some(summary),
-        }
+        (list, Some(summary))
+    };
+    let (input, list) = if editing_filter {
+        let [input, list] =
+            Layout::vertical([Constraint::Length(2), Constraint::Min(1)]).areas(list);
+        (Some(input), list)
+    } else {
+        (None, list)
+    };
+    BookmarkLayout {
+        input,
+        list,
+        preview: panes.context,
+        summary,
     }
 }
 
 pub fn bookmarks_list_height(area: Rect) -> usize {
     calculate(area).map_or(0, |layout| {
-        usize::from(bookmarks(layout.main).list.height.saturating_sub(2))
+        usize::from(bookmarks(layout.main, false).list.height.saturating_sub(2))
     })
 }
 

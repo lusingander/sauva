@@ -223,6 +223,38 @@ pub fn browse_blocks() -> AppState {
 }
 
 #[cfg(test)]
+pub fn bookmark_filter(query: &str) -> AppState {
+    let mut state = startup();
+    state.set_bookmarks(
+        ('A'..='H')
+            .chain(['→'])
+            .map(|character| {
+                crate::bookmarks::Bookmark::new(
+                    CodePoint::from(character),
+                    jiff::Timestamp::UNIX_EPOCH,
+                )
+            })
+            .collect(),
+    );
+    update(&mut state, Action::OpenBookmarks);
+    update(&mut state, Action::OpenBookmarkFilter);
+    for character in query.chars() {
+        update(
+            &mut state,
+            Action::EditBookmarkFilter(InputRequest::InsertChar(character)),
+        );
+    }
+    state
+}
+
+#[cfg(test)]
+pub fn bookmark_filter_applied(query: &str) -> AppState {
+    let mut state = bookmark_filter(query);
+    update(&mut state, Action::ApplyBookmarkFilter);
+    state
+}
+
+#[cfg(test)]
 pub fn browse_block_filter(query: &str) -> AppState {
     let mut state = browse_blocks();
     update(&mut state, Action::OpenBlockFilter);

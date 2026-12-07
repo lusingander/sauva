@@ -65,9 +65,15 @@ pub fn glyph_preview_request(
                 selection_preview::glyph_area(preview, code_point, matched_alias)
             })
         }
-        View::Bookmarks => layout::bookmarks(shell.main).preview.and_then(|preview| {
-            selection_preview::glyph_area_for_bookmark(preview, state.bookmarks().selected()?, ui)
-        }),
+        View::Bookmarks => layout::bookmarks(shell.main, state.bookmarks().is_editing_filter())
+            .preview
+            .and_then(|preview| {
+                selection_preview::glyph_area_for_bookmark(
+                    preview,
+                    state.bookmarks().selected()?,
+                    ui,
+                )
+            }),
         View::Sequence if state.showing_normalization_result() => None,
         View::Sequence => {
             let sequence = state.sequence()?;
@@ -105,6 +111,27 @@ pub fn matched_spans(text: &str, query: Option<&str>, style: Style) -> Vec<Span<
         spans.push(Span::raw(text[previous_end..].to_owned()));
     }
     spans
+}
+
+pub fn applied_filter_label(query: &str, width: usize) -> String {
+    let text = format!("Filter: {query}");
+    if Line::from(text.as_str()).width() <= width {
+        return text;
+    }
+    let mut label = String::new();
+    let mut used = 0;
+    for grapheme in text.graphemes(true) {
+        let grapheme_width = Span::raw(grapheme).width();
+        if used + grapheme_width >= width {
+            break;
+        }
+        label.push_str(grapheme);
+        used += grapheme_width;
+    }
+    if width > 0 {
+        label.push('…');
+    }
+    label
 }
 
 fn selectable_list_line(
