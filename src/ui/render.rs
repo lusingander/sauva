@@ -67,8 +67,6 @@ fn render_header(frame: &mut Frame, area: Rect, state: &AppState, color_theme: &
     } else {
         header_location(state, context)
     };
-    let location = compact_location(&location, usize::from(area.width.saturating_sub(10)));
-
     frame.render_widget(
         Paragraph::new(Line::from(vec![
             Span::styled(" sauva", color_theme.accent_style()),
@@ -111,35 +109,6 @@ fn header_location(state: &AppState, context: Context) -> String {
         Context::Normalization => "Sequence / Normalization".to_owned(),
         Context::CopyDialog => header_location(state, view_context_for_state(state)),
         _ => help::context_label(context).to_owned(),
-    }
-}
-
-/// Keep the current screen visible when the breadcrumb exceeds the header.
-/// Drop parent segments before shortening the leaf.
-fn compact_location(location: &str, width: usize) -> String {
-    if Line::from(location).width() <= width {
-        return location.to_owned();
-    }
-    let mut leaf = location;
-    while let Some((_, rest)) = leaf.split_once(" / ") {
-        leaf = rest;
-        let shortened = format!("… / {leaf}");
-        if Line::from(shortened.as_str()).width() <= width {
-            return shortened;
-        }
-    }
-    let mut suffix = String::new();
-    for character in leaf.chars().rev() {
-        let candidate = format!("{character}{suffix}");
-        if Line::from(candidate.as_str()).width() + 1 > width {
-            break;
-        }
-        suffix = candidate;
-    }
-    if width == 0 {
-        String::new()
-    } else {
-        format!("…{suffix}")
     }
 }
 
@@ -827,15 +796,6 @@ mod tests {
                 .unwrap()
                 .contains("Properties · U+00C1 · 1/1")
         );
-    }
-
-    #[test]
-    fn long_breadcrumbs_keep_the_leaf_and_fit_the_available_width() {
-        let location = "Sequence / NFC Result / Inspector";
-        assert_eq!(compact_location(location, 30), "… / NFC Result / Inspector");
-        assert_eq!(compact_location(location, 15), "… / Inspector");
-        assert_eq!(compact_location("NFC Result", 7), "…Result");
-        assert_eq!(compact_location(location, 0), "");
     }
 
     #[test]
