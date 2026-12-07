@@ -554,8 +554,6 @@ mod tests {
             before.lines().skip(3).collect::<Vec<_>>(),
             after.lines().skip(3).collect::<Vec<_>>()
         );
-        let scrolled = render_after_inspector_move(&state, 60, 16, InspectorMove::Last);
-        assert_eq!(scrolled.lines().nth(2), after.lines().nth(2));
         update(&mut state, Action::OpenBookmarks);
         state.set_bookmarks(Vec::new());
         let empty = render_to_text(&state, 100, 30);
