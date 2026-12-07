@@ -602,6 +602,27 @@ mod tests {
     }
 
     #[test]
+    fn long_inspector_subject_keeps_its_position_bookmark_and_mode_visible() {
+        let mut state = AppState::with_sequence("\u{10ffff}".repeat(10_000));
+        update(
+            &mut state,
+            Action::MoveSequence(crate::sequence::SequenceMove::Last),
+        );
+        update(&mut state, Action::InspectSequenceCodePoint);
+        state.set_bookmarks(vec![crate::bookmarks::Bookmark::new(
+            state.selected(),
+            jiff::Timestamp::UNIX_EPOCH,
+        )]);
+        for (width, height) in [MINIMUM_SIZE, STANDARD_SIZE, WIDE_SIZE] {
+            let text = render_after_inspector_move(&state, width, height, InspectorMove::Last);
+            let heading = text.lines().nth(2).unwrap();
+            for label in ["U+10FFFF", "10000/10000", "* Bookmarked", "Relevant"] {
+                assert!(heading.contains(label), "{heading}");
+            }
+        }
+    }
+
+    #[test]
     fn copy_dialog_sequence_standard() {
         let state = sequence_copy_dialog();
         insta::assert_snapshot!(render_to_text(&state, 100, 30));
