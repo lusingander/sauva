@@ -309,6 +309,186 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
     Ok(())
 }
 
+#[rstest]
+#[case(false)]
+#[case(true)]
+fn bookmark_filter_connects_editing_inspection_sorting_and_removal(
+    #[case] custom_keys: bool,
+) -> termlens::Result<()> {
+    let directory = tempdir()?;
+    let config = directory.path().join("config.toml");
+    let mut config_text = r#"
+        [ui.input_cursor]
+        text = '|'
+    "#
+    .to_owned();
+    if custom_keys {
+        config_text.push_str(
+            r#"
+            [keybindings.bookmarks]
+            filter = ['f']
+            close = ['f5']
+            [keybindings.bookmarks_filter]
+            apply = ['f3']
+            close = ['f4']
+        "#,
+        );
+    }
+    fs::write(&config, config_text)?;
+    let data = directory.path().join("sauva");
+    fs::create_dir(&data)?;
+    let path = data.join("bookmarks.toml");
+    let original = r#"
+        [[bookmarks]]
+        code_point = 'U+0041'
+        added_at = '2020-01-01T00:00:00Z'
+        [[bookmarks]]
+        code_point = 'U+0042'
+        added_at = '2021-01-01T00:00:00Z'
+        [[bookmarks]]
+        code_point = 'U+2192'
+        added_at = '2022-01-01T00:00:00Z'
+    "#;
+    fs::write(&path, original)?;
+    let (open, apply, clear, close) = if custom_keys {
+        (Key::Char('f'), Key::F(3), Key::F(4), Key::F(5))
+    } else {
+        (Key::Char('/'), Key::Enter, Key::Esc, Key::Esc)
+    };
+    let mut terminal = termlens::bin!(
+        "sauva",
+        size(100, 30),
+        env("SAUVA_CONFIG_FILE", &config),
+        env("XDG_DATA_HOME", directory.path()),
+        args(["--graphics", "off"])
+    )?;
+    terminal.wait_until(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
+    terminal.send(Key::Char('M'))?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("3 bookmarks") && selected_list_item(screen, "U+0041")
+    })?;
+    terminal.send(open)?;
+    terminal.wait_until(|screen| screen.row_text(2).contains("Filter  |"))?;
+    terminal.send_str("LaTiN")?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Filter  LaTiN|")
+            && screen.row_text(4).contains("2 / 3 bookmarks")
+    })?;
+    if custom_keys {
+        // The default apply key is inactive after remapping it.
+        terminal.send(Key::Enter)?;
+    }
+    terminal.send(Key::F(1))?;
+    terminal.wait_until(|screen| {
+        screen.contains("Keybindings · Filter Bookmarks") && screen.contains("Apply the filter")
+    })?;
+    terminal.send(Key::Esc)?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Filter  LaTiN|")
+            && footer_contains(
+                screen,
+                &[if custom_keys {
+                    "F3 Apply"
+                } else {
+                    "Enter Apply"
+                }],
+            )
+    })?;
+    resize_and_wait(&mut terminal, 60, 16, |screen| {
+        screen.row_text(2).contains("Filter  LaTiN|")
+            && !screen.contains("│")
+            && footer_contains(screen, &["Clear"])
+    })?;
+    terminal.send(apply)?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Filter: LaTiN")
+            && screen.row_text(2).contains("2 / 3 bookmarks")
+            && selected_list_item(screen, "U+0041")
+            && screen.contains("Added at")
+    })?;
+    terminal.send(Key::Char('s'))?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Oldest first") && selected_list_item(screen, "U+0041")
+    })?;
+    terminal.send(Key::Down)?;
+    terminal.wait_until(|screen| selected_list_item(screen, "U+0042"))?;
+    terminal.send(Key::Enter)?;
+    terminal.wait_until(|screen| {
+        screen.row_text(0).contains("Bookmarks / Inspector")
+            && screen.contains("LATIN CAPITAL LETTER B")
+    })?;
+    terminal.send(Key::Backspace)?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Filter: LaTiN")
+            && screen.row_text(2).contains("Oldest first")
+            && selected_list_item(screen, "U+0042")
+    })?;
+    assert_eq!(fs::read_to_string(&path)?, original);
+    terminal.send(Key::Char('m'))?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("1 / 2 bookmarks")
+            && selected_list_item(screen, "U+0041")
+            && footer_contains(screen, &["Removed bookmark U+0042"])
+    })?;
+    terminal.send(open)?;
+    terminal.wait_until(|screen| screen.row_text(2).contains("Filter  LaTiN|"))?;
+    terminal.send(Key::Ctrl('u'))?;
+    terminal.send_str("u+2192")?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Filter  u+2192|")
+            && screen.row_text(4).contains("1 / 2 bookmarks")
+    })?;
+    terminal.send(apply)?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Filter:") && selected_list_item(screen, "U+2192")
+    })?;
+    terminal.send(open)?;
+    terminal.wait_until(|screen| screen.row_text(2).contains("Filter  u+2192|"))?;
+    terminal.send_str("x")?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Filter  u+2192x|") && screen.contains("No matching bookmarks")
+    })?;
+    terminal.send(clear)?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("2 bookmarks")
+            && !screen.row_text(2).contains("Filter")
+            && selected_list_item(screen, "U+2192")
+    })?;
+    terminal.send(open)?;
+    terminal.wait_until(|screen| screen.row_text(2).contains("Filter  |"))?;
+    terminal.send_str("no matches")?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Filter  no matches|")
+            && screen.contains("No matching bookmarks")
+    })?;
+    terminal.send(apply)?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Filter:")
+            && screen.row_text(2).contains("0 / 2 bookmarks")
+            && screen.contains("No matching bookmarks")
+    })?;
+    terminal.send(close)?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("2 bookmarks")
+            && selected_list_item(screen, "U+2192")
+            && !screen.contains("No matching bookmarks")
+    })?;
+    terminal.send(close)?;
+    terminal.wait_until(|screen| {
+        screen.row_text(0).contains("Inspector") && screen.row_text(2).contains("U+0041")
+    })?;
+    quit(&mut terminal)?;
+    let file: toml::Value = toml::from_str(&fs::read_to_string(&path)?).unwrap();
+    let remaining = file["bookmarks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["code_point"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(remaining, ["U+2192", "U+0041"]);
+    Ok(())
+}
+
 #[test]
 fn bookmark_sort_switches_with_a_custom_key_without_writing_the_file() -> termlens::Result<()> {
     let directory = tempdir()?;
