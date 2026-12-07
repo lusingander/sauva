@@ -143,17 +143,19 @@ fn render_block_navigator(
     } else {
         format!("{} blocks", browse.block_count())
     };
-    let title = if !browse.is_editing_block_filter()
+    let secondary = if !browse.is_editing_block_filter()
         && let Some(query) = query
     {
         let heading = workspace::primary_section(area).heading;
+        let suffix = format!(" · {count}");
         let query_width = usize::from(heading.width)
-            .saturating_sub(Line::from("Blocks ·   ").width() + Line::from(count.as_str()).width());
-        format!("Blocks · {}", applied_filter_label(query, query_width))
+            .saturating_sub(Line::from("Blocks  ").width() + Line::from(suffix.as_str()).width());
+        format!("{}{suffix}", applied_filter_label(query, query_width))
     } else {
-        "Blocks".to_owned()
+        count
     };
-    let content = workspace::render_primary_heading(frame, area, &title, Some(&count), color_theme);
+    let content =
+        workspace::render_primary_heading(frame, area, "Blocks", Some(&secondary), color_theme);
     let rows = if browse.block_count() == 0 {
         vec![Line::styled(
             "No matching blocks",

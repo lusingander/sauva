@@ -349,9 +349,9 @@ mod tests {
                 .next()
                 .unwrap()
                 .trim();
-            assert!(heading.starts_with("Blocks · Filter: latin"));
+            assert!(heading.starts_with("Blocks  "));
             assert!(heading.ends_with(&format!(
-                "{} / {} blocks",
+                "Filter: latin · {} / {} blocks",
                 state.browse().unwrap().block_count(),
                 crate::unicode::UnicodeDatabase::blocks().len()
             )));
@@ -378,13 +378,13 @@ mod tests {
                     .next()
                     .unwrap()
                     .trim();
-                assert!(list_heading.starts_with("Blocks · Filter: "));
+                assert!(list_heading.starts_with("Blocks  "));
                 assert!(list_heading.contains("Filter: "));
                 assert!(list_heading.ends_with(&format!(
                     "0 / {} blocks",
                     crate::unicode::UnicodeDatabase::blocks().len()
                 )));
-                assert!(list_heading.contains("…  "));
+                assert!(list_heading.contains("… · "));
                 update(&mut state, Action::OpenBlockFilter);
                 assert_eq!(
                     state.browse().unwrap().block_filter().unwrap().value(),
