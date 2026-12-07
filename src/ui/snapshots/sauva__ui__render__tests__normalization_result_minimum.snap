@@ -2,7 +2,7 @@
 source: src/ui/render.rs
 expression: "render_to_text(&state, 60, 16)"
 ---
- sauva / Sequence / NFKC Result                1/4 · U+0066
+ sauva / Sequence / NFKC Result
 
  Original         2 CP   NFKC Result           4 CP · 4 GC
   1 •  1  U+FB03          1 •  1  U+0066    f — LATIN SMA

@@ -27,6 +27,29 @@ fn selected_list_item(screen: &Screen, code_point: &str) -> bool {
     })
 }
 
+fn selected_sequence_point(screen: &Screen, position: usize, code_point: &str) -> bool {
+    let result = (2..screen.rows()).find_map(|row| {
+        let text = screen.row_text(row);
+        ["NFC Result", "NFD Result", "NFKC Result", "NFKD Result"]
+            .into_iter()
+            .find_map(|title| text.find(title).map(|column| (row, column)))
+    });
+    let (heading, left) = result.unwrap_or((2, 0));
+    let needle = format!("{position}  {code_point}");
+    (heading + 1..screen.rows() - 1).any(|row| {
+        let text = screen.row_text(row);
+        text.match_indices(&needle).any(|(offset, _)| {
+            let column = text[..offset].chars().count();
+            column >= left
+                && text[..offset]
+                    .chars()
+                    .next_back()
+                    .is_none_or(char::is_whitespace)
+                && screen.cell(row, column as u16).unwrap().style().bg == Color::Indexed(6)
+        })
+    })
+}
+
 fn footer_contains(screen: &Screen, texts: &[&str]) -> bool {
     let footer = screen.row_text(screen.rows() - 1);
     texts.iter().all(|text| footer.contains(text))
@@ -577,25 +600,25 @@ fn sequence_group_keys_skip_cluster_members_and_preserve_selection_across_inspec
         size(100, 30),
         args(["A\u{0301}👩‍💻B", "--graphics", "off"])
     )?;
-    terminal.wait_until(|screen| screen.contains("1/6 · U+0041"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+0041"))?;
     terminal.send(Key::Char('j'))?;
-    terminal.wait_until(|screen| screen.contains("2/6 · U+0301"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 2, "U+0301"))?;
     terminal.send(Key::Char(']'))?;
-    terminal.wait_until(|screen| screen.contains("3/6 · U+1F469"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 3, "U+1F469"))?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
         screen.row_text(0).contains("Sequence / Inspector") && screen.row_text(2).contains(" · 3/6")
     })?;
     terminal.send(Key::Backspace)?;
-    terminal.wait_until(|screen| screen.contains("3/6 · U+1F469"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 3, "U+1F469"))?;
     terminal.send(Key::Char(']'))?;
-    terminal.wait_until(|screen| screen.contains("6/6 · U+0042"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 6, "U+0042"))?;
     terminal.send(Key::Char('['))?;
-    terminal.wait_until(|screen| screen.contains("3/6 · U+1F469"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 3, "U+1F469"))?;
     terminal.send(Key::Char('j'))?;
-    terminal.wait_until(|screen| screen.contains("4/6 · U+200D"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 4, "U+200D"))?;
     terminal.send(Key::Char('['))?;
-    terminal.wait_until(|screen| screen.contains("1/6 · U+0041"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+0041"))?;
     terminal.send(Key::F(1))?;
     terminal
         .wait_until(|screen| screen.contains("Select the first code point of the next grapheme"))?;
@@ -612,9 +635,9 @@ fn sequence_copy_dialog_preserves_source_and_candidate_across_help_and_resize()
         size(100, 30),
         args(["A\u{0301}👩‍💻B", "--graphics", "off"])
     )?;
-    terminal.wait_until(|screen| screen.contains("1/6 · U+0041"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+0041"))?;
     terminal.send(Key::Down)?;
-    terminal.wait_until(|screen| screen.contains("2/6 · U+0301"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 2, "U+0301"))?;
     terminal.send(Key::Char('Y'))?;
     terminal.wait_until(|screen| screen.contains("Preview  ◌\u{0301}"))?;
     terminal.send(Key::Down)?;
@@ -640,13 +663,13 @@ fn sequence_copy_dialog_preserves_source_and_candidate_across_help_and_resize()
     // The source header is also visible behind the dialog. Its footer confirms
     // that Esc was handled before the next character can form an Alt chord.
     terminal.wait_until(|screen| {
-        screen.contains("2/6 · U+0301") && footer_contains(screen, &["Y Copy..."])
+        selected_sequence_point(screen, 2, "U+0301") && footer_contains(screen, &["Y Copy..."])
     })?;
     terminal.send(Key::Char('Y'))?;
     terminal.wait_until(|screen| screen.contains("Preview  ◌\u{0301}"))?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
-        screen.contains("2/6 · U+0301") && footer_contains(screen, &["Y Copy..."])
+        selected_sequence_point(screen, 2, "U+0301") && footer_contains(screen, &["Y Copy..."])
     })?;
     quit(&mut terminal)?;
     Ok(())
@@ -675,15 +698,15 @@ fn normalized_copy_dialog_uses_result_text_and_custom_bindings() -> termlens::Re
         env("SAUVA_CONFIG_FILE", &path),
         args(["A\u{0301}ﬃ", "--graphics", "off"])
     )?;
-    terminal.wait_until(|screen| screen.contains("1/3 · U+0041"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+0041"))?;
     terminal.send(Key::Char('n'))?;
     terminal.send(Key::Down)?;
     terminal.send(Key::Down)?;
     terminal.wait_until(|screen| screen.contains("NFKC Result"))?;
     terminal.send(Key::Enter)?;
-    terminal.wait_until(|screen| screen.contains("1/4 · U+00C1"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+00C1"))?;
     terminal.send(Key::Down)?;
-    let screen = terminal.snapshot_after(|screen| screen.contains("2/4 · U+0066"))?;
+    let screen = terminal.snapshot_after(|screen| selected_sequence_point(screen, 2, "U+0066"))?;
     assert!(screen.contains("C Copy..."), "{screen}");
     terminal.send(Key::Char('C'))?;
     terminal.wait_until(|screen| screen.contains("Preview  f"))?;
@@ -708,12 +731,12 @@ fn normalized_copy_dialog_uses_result_text_and_custom_bindings() -> termlens::Re
     terminal.wait_until(|screen| screen.contains(r#""\u00C1ffi""#))?;
     terminal.send(Key::Char('x'))?;
     terminal.wait_until(|screen| {
-        screen.contains("2/4 · U+0066") && footer_contains(screen, &["C Copy..."])
+        selected_sequence_point(screen, 2, "U+0066") && footer_contains(screen, &["C Copy..."])
     })?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| screen.contains("Sequence / Normalization"))?;
     terminal.send(Key::Esc)?;
-    terminal.wait_until(|screen| screen.contains("1/3 · U+0041"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+0041"))?;
     quit(&mut terminal)?;
     Ok(())
 }
@@ -752,7 +775,7 @@ fn normalization_comparison_opens_copy_formats_for_the_whole_selected_result()
         size(60, 16),
         args(["A\u{301}ﬃ", "--graphics", "off"])
     )?;
-    terminal.wait_until(|screen| screen.contains("1/3 · U+0041"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+0041"))?;
     terminal.send(Key::Char('n'))?;
     terminal.wait_until(|screen| screen.contains("NFC Result"))?;
     terminal.send(Key::Down)?;
@@ -779,20 +802,21 @@ fn normalization_group_keys_follow_result_clusters_and_update_the_original_highl
     terminal.send(Key::Down)?;
     terminal.wait_until(|screen| screen.contains("NFKC Result"))?;
     terminal.send(Key::Enter)?;
-    terminal.wait_until(|screen| screen.contains("1/7 · U+0066"))?;
-    for position in ["2/7 · U+0066", "3/7 · U+0069"] {
+    terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+0066"))?;
+    for (position, code_point) in [(2, "U+0066"), (3, "U+0069")] {
         terminal.send(Key::Char(']'))?;
-        let screen = terminal.snapshot_after(|screen| screen.contains(position))?;
+        let screen = terminal
+            .snapshot_after(|screen| selected_sequence_point(screen, position, code_point))?;
         assert_eq!(screen.cell(3, 6).unwrap().style().bg, Color::Indexed(6));
     }
     terminal.send(Key::Char(']'))?;
-    let screen = terminal.snapshot_after(|screen| screen.contains("4/7 · U+1F469"))?;
+    let screen = terminal.snapshot_after(|screen| selected_sequence_point(screen, 4, "U+1F469"))?;
     assert_ne!(screen.cell(3, 6).unwrap().style().bg, Color::Indexed(6));
     assert_eq!(screen.cell(4, 6).unwrap().style().bg, Color::Indexed(6));
     terminal.send(Key::Char('j'))?;
-    terminal.wait_until(|screen| screen.contains("5/7 · U+200D"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 5, "U+200D"))?;
     terminal.send(Key::Char('['))?;
-    let screen = terminal.snapshot_after(|screen| screen.contains("3/7 · U+0069"))?;
+    let screen = terminal.snapshot_after(|screen| selected_sequence_point(screen, 3, "U+0069"))?;
     assert_eq!(screen.cell(3, 6).unwrap().style().bg, Color::Indexed(6));
     terminal.send(Key::F(1))?;
     terminal.wait_until(|screen| {
@@ -935,7 +959,7 @@ fn normalization_comparison_highlights_changes_and_preserves_navigation() -> ter
         screen.contains("NFKC Result 3/6 / Inspector") && screen.contains("DIGIT ONE")
     })?;
     terminal.send(Key::Backspace)?;
-    terminal.wait_until(|screen| screen.row_text(0).contains("3/6 · U+0031"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 3, "U+0031"))?;
     terminal.send(Key::Backspace)?;
     terminal.wait_until(|screen| {
         screen.contains("Sequence / Normalization") && screen.contains("NFKC Result")
@@ -944,7 +968,7 @@ fn normalization_comparison_highlights_changes_and_preserves_navigation() -> ter
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| screen.contains("NFKC Result 3/6 / Inspector"))?;
     terminal.send(Key::Backspace)?;
-    terminal.wait_until(|screen| screen.row_text(0).contains("3/6 · U+0031"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 3, "U+0031"))?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| screen.contains("Sequence / Normalization"))?;
     terminal.send(Key::Esc)?;
@@ -980,7 +1004,7 @@ fn normalization_fits_the_minimum_terminal_and_opens_single_point_results() -> t
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| screen.contains("NFC Result 1/1 / Inspector"))?;
     terminal.send(Key::Backspace)?;
-    terminal.wait_until(|screen| screen.row_text(0).contains("1/1 · U+00C1"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+00C1"))?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| screen.contains("Sequence / Normalization"))?;
     terminal.send(Key::Esc)?;
@@ -1057,21 +1081,22 @@ fn normalization_reference_scrolls_on_jumps_and_resizes_without_moving_the_origi
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| screen.contains("Sequence / NFKC Result"))?;
     terminal.send(Key::Char('G'))?;
-    let screen = terminal.snapshot_after(|screen| screen.contains("150/150 · U+0069"))?;
+    let screen =
+        terminal.snapshot_after(|screen| selected_sequence_point(screen, 150, "U+0069"))?;
     assert_eq!(screen.cell(13, 7).unwrap().style().bg, Color::Indexed(6));
     let screen = resize_and_wait(&mut terminal, 60, 16, |screen| {
         // The compact counts appear only after the app redraws at this width.
-        screen.contains("150/150 · U+0069") && screen.contains("150 CP · 150 GC")
+        selected_sequence_point(screen, 150, "U+0069") && screen.contains("150 CP · 150 GC")
     })?;
     assert_eq!(screen.cell(13, 7).unwrap().style().bg, Color::Indexed(6));
     insta::assert_snapshot!(screen.with_styles());
     terminal.send(Key::Char('g'))?;
-    let screen = terminal.snapshot_after(|screen| screen.contains("1/150 · U+0066"))?;
+    let screen = terminal.snapshot_after(|screen| selected_sequence_point(screen, 1, "U+0066"))?;
     assert_eq!(screen.cell(3, 7).unwrap().style().bg, Color::Indexed(6));
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| screen.contains("Sequence / Normalization"))?;
     terminal.send(Key::Esc)?;
-    terminal.wait_until(|screen| screen.contains("3/50 · U+FB03"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 3, "U+FB03"))?;
     quit(&mut terminal)?;
     Ok(())
 }
@@ -1083,15 +1108,15 @@ fn sequence_highlights_follow_selection_across_clusters() -> termlens::Result<()
         size(100, 30),
         args(["--text", "A\u{0301}B", "--graphics", "off"])
     )?;
-    terminal.wait_until(|screen| screen.contains("1/3 · U+0041"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+0041"))?;
     terminal.send(Key::Down)?;
-    let screen = terminal.snapshot_after(|screen| screen.contains("2/3 · U+0301"))?;
+    let screen = terminal.snapshot_after(|screen| selected_sequence_point(screen, 2, "U+0301"))?;
     assert_eq!(screen.cell(4, 6).unwrap().style().bg, Color::Indexed(6));
     assert_ne!(screen.cell(3, 6).unwrap().style().bg, Color::Indexed(6));
     assert_eq!(screen.cell(3, 2).unwrap().style().fg, Color::Indexed(6));
 
     terminal.send(Key::Down)?;
-    let screen = terminal.snapshot_after(|screen| screen.contains("3/3 · U+0042"))?;
+    let screen = terminal.snapshot_after(|screen| selected_sequence_point(screen, 3, "U+0042"))?;
     assert_eq!(screen.cell(5, 6).unwrap().style().bg, Color::Indexed(6));
     assert_ne!(screen.cell(4, 6).unwrap().style().bg, Color::Indexed(6));
     assert_ne!(screen.cell(3, 2).unwrap().style().fg, Color::Indexed(6));

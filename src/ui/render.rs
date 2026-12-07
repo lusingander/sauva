@@ -173,17 +173,7 @@ fn header_status(state: &AppState) -> String {
         View::Normalization => state.normalization().unwrap().form().label().to_owned(),
         View::Browser => String::new(),
         View::Search => String::new(),
-        View::Sequence => {
-            let sequence = state
-                .sequence()
-                .expect("the sequence view always has sequence state");
-            format!(
-                "{}/{} · {}",
-                sequence.selected_index() + 1,
-                sequence.code_points().len(),
-                sequence.selected()
-            )
-        }
+        View::Sequence => String::new(),
     }
 }
 
