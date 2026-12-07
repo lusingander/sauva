@@ -190,22 +190,7 @@ fn header_status(state: &AppState) -> String {
                 browse.cursor().to_string()
             }
         }),
-        View::Search => {
-            let search = state
-                .search()
-                .expect("the search view always has search state");
-            let count = search.outcome().results().len();
-            search.selected_result().map_or_else(
-                || crate::ui::search::result_count_label(count),
-                |result| {
-                    format!(
-                        "{} · {}",
-                        crate::ui::search::result_count_label(count),
-                        result.code_point()
-                    )
-                },
-            )
-        }
+        View::Search => String::new(),
         View::Sequence => {
             let sequence = state
                 .sequence()
