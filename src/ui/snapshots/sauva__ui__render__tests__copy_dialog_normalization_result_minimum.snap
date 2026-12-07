@@ -6,7 +6,7 @@ expression: text
 
  Original  6 CP · 3 GC   NFKC Result           7 CP · 5 GC
 
-  ┌ Copy ────────────────────────────────────────── NFKC ┐
+  ┌ Copy ─────────────────────────────────── NFKC Result ┐
   │ Target   Code Point                         U+1F4BB  │
   │          Grapheme Cluster                      3 CP  │
   │          Whole NFKC Result                     7 CP  │

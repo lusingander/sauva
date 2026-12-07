@@ -13,7 +13,7 @@ expression: "render_to_text(&state, 100, 30)"
     └  6  U+1F4BB   💻  — PERSONAL COMPUTER                  │  Block
                                                             │    Combining Diacritical Marks
 
-                  ┌ Copy ────────────────────────────────────────────────────────┐ rk
+                  ┌ Copy ───────────────────────────────────────────────── Input ┐ rk
                   │ Target   Code Point                                  U+0301  │ ────────────────
                   │          Grapheme Cluster                              2 CP  │
                   │          Whole Input                                   6 CP  │

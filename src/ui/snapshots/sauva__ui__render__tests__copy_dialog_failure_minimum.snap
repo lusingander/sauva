@@ -6,7 +6,7 @@ expression: text
 
  Code Points                   6 code points · 3 graphemes
 
-  ┌ Copy ────────────────────────────────────────────────┐
+  ┌ Copy ───────────────────────────────────────── Input ┐
   │ Target   Code Point                          U+0301  │
   │          Grapheme Cluster                      2 CP  │
   │          Whole Input                           6 CP  │

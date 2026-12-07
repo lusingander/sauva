@@ -31,14 +31,12 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState, theme: &ColorThem
     );
     let area = background.inner(Margin::new(1, 1));
     let muted = Style::new().fg(theme.muted);
-    let mut block = Block::default()
+    let block = Block::default()
         .borders(Borders::ALL)
         .border_style(theme.border_style())
         .style(theme.base_style())
-        .title(Line::styled(" Copy ", theme.heading_style()));
-    if let Some(context) = source.context_label() {
-        block = block.title(Line::styled(format!(" {context} "), muted).right_aligned());
-    }
+        .title(Line::styled(" Copy ", theme.heading_style()))
+        .title(Line::styled(format!(" {} ", source.origin_label()), muted).right_aligned());
     let inner = block.inner(area);
     let content = Rect::new(
         inner.x + 1,

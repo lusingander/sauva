@@ -7,7 +7,7 @@ expression: text
  Original                            3 CP · 6 Bytes · 2 GC
   Áﬃ
 
-  ┌ Copy ────────────────────────────────────────────────┐
+  ┌ Copy ─────────────────────────────────── NFKC Result ┐
   │ Target   Whole NFKC Result                           │
   │                                                      │
   │ Format   < Rust String >                             │
