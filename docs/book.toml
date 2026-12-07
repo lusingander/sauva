@@ -11,3 +11,6 @@ site-url = "/sauva/"
 default-theme = "rust"
 sidebar-header-nav = false
 smart-punctuation = false
+
+[output.html.redirect]
+"/introduction/index.html" = "../"
