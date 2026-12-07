@@ -561,7 +561,7 @@ mod tests {
         assert!(state.copy_dialog().is_none());
         assert_eq!(
             state.footer_status().unwrap().message(),
-            "Copied Whole Input as JSON String (Input)"
+            "Copied Whole Text as JSON String (Input)"
         );
         assert_eq!(state.sequence().unwrap().selected_index(), 0);
     }

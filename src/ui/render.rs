@@ -686,7 +686,6 @@ mod tests {
             Action::MoveCopyDialog(crate::copy_dialog::CopyMove::Last),
         );
         let text = render_to_text(&state, 60, 16);
-        assert!(text.contains("Whole NFKC Result"));
         insta::assert_snapshot!(text);
     }
 
@@ -790,7 +789,6 @@ mod tests {
             );
         }
         let text = render_to_text(&state, 60, 16);
-        assert!(text.contains("Target   Whole NFKC Result"));
         assert!(text.contains(r#""\u{C1}ffi""#));
         assert!(!text.lines().last().unwrap().contains("Target"));
         insta::assert_snapshot!(text);

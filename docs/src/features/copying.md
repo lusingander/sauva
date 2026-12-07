@@ -7,9 +7,9 @@ The copy dialog copies a character or string as text, a quoted string literal, o
 | Screen | Available targets |
 | --- | --- |
 | Inspector | The current Code Point, regardless of the selected property |
-| Sequence | The selected Code Point, its Grapheme Cluster, or the Whole Input |
-| Normalization comparison | The selected form's Whole Result |
-| Normalization Result | The selected Code Point, its Grapheme Cluster, or the Whole Result |
+| Sequence | The selected Code Point, its Grapheme Cluster, or the Whole Text |
+| Normalization comparison | Whole Text for the selected normalization form |
+| Normalization Result | The selected Code Point, its Grapheme Cluster, or the Whole Text |
 
 A grapheme cluster includes members outside the visible list. Normalization copies use the selected result.
 

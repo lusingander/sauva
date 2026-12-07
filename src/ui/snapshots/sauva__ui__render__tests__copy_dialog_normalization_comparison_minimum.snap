@@ -8,7 +8,7 @@ expression: text
   Áﬃ
 
   ┌ Copy ─────────────────────────────────── NFKC Result ┐
-  │ Target   Whole NFKC Result                           │
+  │ Target   Whole Text                                  │
   │                                                      │
   │ Format   < Rust String >                             │
   │                                                      │

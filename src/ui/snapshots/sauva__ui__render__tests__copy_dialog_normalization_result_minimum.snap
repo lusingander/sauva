@@ -9,7 +9,7 @@ expression: text
   ┌ Copy ─────────────────────────────────── NFKC Result ┐
   │ Target   Code Point                         U+1F4BB  │
   │          Grapheme Cluster                      3 CP  │
-  │          Whole NFKC Result                     7 CP  │
+  │          Whole Text                            7 CP  │
   │                                                      │
   │ Format   < Text >                                    │
   │                                                      │

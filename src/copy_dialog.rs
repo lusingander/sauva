@@ -69,14 +69,6 @@ impl<'a> CopySource<'a> {
         }
     }
 
-    pub fn target_label(self, target: CopyTarget) -> String {
-        if target == CopyTarget::WholeText {
-            format!("Whole {}", self.origin_label())
-        } else {
-            target.label().to_owned()
-        }
-    }
-
     pub fn value(self, target: CopyTarget) -> CopyValue<'a> {
         match self {
             Self::Inspector(point) => CopyValue::CodePoint(point),

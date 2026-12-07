@@ -16,7 +16,7 @@ expression: "render_to_text(&state, 100, 30)"
                   ┌ Copy ───────────────────────────────────────────────── Input ┐ rk
                   │ Target   Code Point                                  U+0301  │ ────────────────
                   │          Grapheme Cluster                              2 CP  │
-                  │          Whole Input                                   6 CP  │
+                  │          Whole Text                                    6 CP  │
                   │                                                              │
                   │ Format   < Text >                                            │
                   │                                                              │

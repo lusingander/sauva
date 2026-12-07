@@ -51,7 +51,7 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState, theme: &ColorThem
     let mut lines = Vec::new();
     let value_width = content.width.saturating_sub(LABEL_WIDTH);
     for (index, &target) in targets.iter().enumerate() {
-        let label = source.target_label(target);
+        let label = target.label();
         let mut line = Line::from(field_label(if index == 0 { "Target" } else { "" }, theme));
         if targets.len() == 1 {
             line.spans.push(Span::raw(format!(" {label}")));

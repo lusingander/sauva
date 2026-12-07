@@ -714,8 +714,6 @@ fn normalized_copy_dialog_uses_result_text_and_custom_bindings() -> termlens::Re
     terminal.send(Key::Char('l'))?;
     terminal.send(Key::Char('l'))?;
     let screen = terminal.snapshot_after(|screen| screen.contains("Preview  Áffi"))?;
-    assert!(screen.contains("Whole NFKC Result"), "{screen}");
-    assert!(screen.contains("Áffi"), "{screen}");
     assert!(screen.contains("y Copy"), "{screen}");
     assert!(screen.contains("x Cancel"), "{screen}");
     terminal.send(Key::Char('f'))?;
@@ -783,7 +781,7 @@ fn normalization_comparison_opens_copy_formats_for_the_whole_selected_result()
     terminal.send(Key::Down)?;
     terminal.wait_until(|screen| screen.contains("NFKC Result"))?;
     terminal.send(Key::Char('Y'))?;
-    let screen = terminal.snapshot_after(|screen| screen.contains("Target   Whole NFKC Result"))?;
+    let screen = terminal.snapshot_after(|screen| screen.contains("Target   Whole Text"))?;
     assert!(!footer_contains(&screen, &["Target"]), "{screen}");
     terminal.send(Key::Right)?;
     terminal.wait_until(|screen| screen.contains(r#""\u00C1ffi""#))?;

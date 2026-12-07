@@ -10,7 +10,7 @@ size: 60x16  cursor: hidden
   ┌ Copy ───────────────────────────────────────── Input ┐
   │ Target   Code Point                          U+0301  │
   │          Grapheme Cluster                      2 CP  │
-  │          Whole Input                           6 CP  │
+  │          Whole Text                            6 CP  │
   │                                                      │
   │ Format   < JSON String >                             │
   │                                                      │
