@@ -17,7 +17,7 @@ pub fn viewport_metrics(area: Rect, state: &AppState) -> (usize, usize) {
     let Some(property) = state.property() else {
         return (0, 0);
     };
-    let content = workspace::primary_canvas(shell.main);
+    let content = workspace::primary_section(shell.main).content;
     (
         usize::from(content.height),
         document(property, usize::from(content.width), &ColorTheme::default()).len(),
@@ -28,7 +28,8 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState, theme: &ColorThem
     let Some(property) = state.property() else {
         return;
     };
-    let content = workspace::primary_canvas(area);
+    let title = format!("{} · {}", property.field().label(), property.code_point());
+    let content = workspace::render_primary_heading(frame, area, &title, None, theme);
     let lines = document(property, usize::from(content.width), theme);
     let visible = property.viewport().visible_range();
     let start = visible.start.min(lines.len());
@@ -47,7 +48,7 @@ fn document(property: &PropertyState, width: usize, theme: &ColorTheme) -> Vec<L
         lines: Vec::new(),
         width,
     };
-    builder.heading(&format!("Current value · {}", property.code_point()), theme);
+    builder.heading("Current value", theme);
     for value in field.values() {
         builder.text(value, theme.accent_style(), "  ");
     }
@@ -141,9 +142,9 @@ mod tests {
             let code_point = CodePoint::new(value).unwrap();
             for field in InspectorField::for_code_point(code_point, InspectorDisplayMode::All) {
                 let property = PropertyState::new(code_point, field);
-                let lines = document(&property, 57, &theme);
+                let lines = document(&property, 56, &theme);
                 assert!(
-                    lines.iter().all(|line| line.width() <= 57),
+                    lines.iter().all(|line| line.width() <= 56),
                     "{:?}",
                     property.field().id()
                 );
@@ -152,7 +153,7 @@ mod tests {
                     .map(Line::to_string)
                     .collect::<Vec<_>>()
                     .join("\n");
-                assert!(text.starts_with(&format!("Current value · {code_point}")));
+                assert!(text.starts_with("Current value\n"));
                 assert!(text.contains("Overview\n"));
                 assert!(text.contains("Reference\n"));
                 let unwrapped = text.split_whitespace().collect::<String>();

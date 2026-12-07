@@ -70,10 +70,7 @@ fn render_header(frame: &mut Frame, area: Rect, state: &AppState, color_theme: &
     let status = if state.help().is_open() {
         help::context_label(context).to_owned()
     } else {
-        state.property().map_or_else(
-            || header_status(state),
-            |property| property.field().label().to_owned(),
-        )
+        header_status(state)
     };
     let status_width = (Line::from(status.as_str()).width() + 1) as u16;
     let left = Rect::new(
@@ -503,7 +500,7 @@ mod tests {
         true,
         "property_page_reference_minimum"
     )]
-    fn property_page_uses_the_shared_header_and_scrolls_the_whole_document(
+    fn property_page_keeps_its_subject_visible_while_scrolling(
         #[case] value: u32,
         #[case] field_id: crate::inspector::InspectorFieldId,
         #[case] width: u16,
@@ -532,20 +529,15 @@ mod tests {
         let buffer = render_to_buffer(&state, width, height, &theme);
         let text = buffer_to_text(&buffer);
         let label = state.property().unwrap().field().label();
-        assert!(
-            text.lines()
-                .next()
-                .unwrap()
-                .starts_with(" sauva / Property")
-        );
-        assert!(text.lines().next().unwrap().ends_with(label));
-        let label_x = width as usize - label.len() - 1;
-        assert_eq!(buffer.cell((label_x as u16, 0)).unwrap().fg, theme.muted);
+        assert_eq!(text.lines().next().unwrap(), " sauva / Property");
+        let heading = text.lines().nth(2).unwrap();
+        assert!(heading.contains(&format!("{label} · {}", state.selected())));
+        assert_eq!(buffer.cell((1, 2)).unwrap().fg, theme.heading);
         if at_end {
             assert!(!text.contains("Current value"));
             assert!(text.contains("Reference\n"));
         } else {
-            assert!(text.contains(&format!("Current value · {}", state.selected())));
+            assert!(text.contains("Current value"));
         }
         assert!(!text.contains("lines"));
         insta::assert_snapshot!(snapshot, text);

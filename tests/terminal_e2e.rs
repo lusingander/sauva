@@ -90,10 +90,11 @@ fn property_page_keeps_reading_position_and_restores_the_source_inspector() -> t
     terminal.send(Key::Char('e'))?;
     terminal.wait_until(|screen| {
         screen.row_text(0).contains("sauva / Property")
-            && screen.row_text(0).trim_end().ends_with("General Category")
+            && screen.row_text(2).contains("General Category · U+00E9")
     })?;
     let minimum = resize_and_wait(&mut terminal, 60, 16, |screen| {
-        screen.contains("Current value · U+00E9")
+        screen.row_text(2).contains("General Category · U+00E9")
+            && screen.contains("Current value")
             && footer_contains(screen, &["Esc Back", "F1 Help"])
     })?;
     insta::assert_snapshot!("property_page_minimum", minimum.with_styles());
@@ -109,7 +110,7 @@ fn property_page_keeps_reading_position_and_restores_the_source_inspector() -> t
             && !screen.contains("Current value")
     })?;
     resize_and_wait(&mut terminal, 100, 30, |screen| {
-        screen.row_text(0).contains("General Category")
+        screen.row_text(2).contains("General Category · U+00E9")
             && footer_contains(screen, &["Esc Back", "F1 Help"])
     })?;
     terminal.send(Key::Esc)?;
@@ -165,7 +166,7 @@ fn property_page_opens_new_and_unavailable_fields_with_custom_bindings(
     terminal.send(Key::Char('x'))?;
     terminal.wait_until(|screen| {
         screen.row_text(0).contains("sauva / Property")
-            && screen.row_text(0).contains(label)
+            && screen.row_text(2).contains(label)
             && screen.contains(value)
     })?;
     terminal.send(Key::F(1))?;
