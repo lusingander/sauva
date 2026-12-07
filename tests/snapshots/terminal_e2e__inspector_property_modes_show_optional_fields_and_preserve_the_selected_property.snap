@@ -65,7 +65,7 @@ size: 100x60  cursor: hidden
  h/l Point  k/j Field  [/] Section  e Explain  y Copy  Y Copy...  / Search  q Quit          F1 Help
 
 styles:
-0: 0-5 fg=6 bold; 99 fg=8
+0: 0-5 fg=6 bold
 2: 1-19 fg=4 bold; 55-57 fg=8; 60 fg=8; 62-66 fg=4 bold
 3: 1-8 fg=4 bold; 60 fg=8; 63-71 fg=8
 4: 2-28 fg=8; 60 fg=8; 63-71 fg=8

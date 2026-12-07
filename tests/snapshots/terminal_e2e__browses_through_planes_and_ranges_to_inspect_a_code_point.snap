@@ -35,7 +35,7 @@ size: 100x30  cursor: hidden
  h/l/k/j Move  C-u/C-d Jump  g/G Ends  Enter Inspect  BS Back  Esc Close  q Quit            F1 Help
 
 styles:
-0: 0-5 fg=6 bold; 99 fg=8
+0: 0-5 fg=6 bold
 2: 1-20 fg=4 bold; 45-57 fg=8; 60 fg=8; 62-70 fg=4 bold
 3: 9-14 fg=8; 15-17 fg=6 bold; 18-56 fg=8; 60 fg=8; 63-79 fg=8
 4: 2-8 fg=8; 60 fg=8; 63-79 fg=8

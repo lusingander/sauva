@@ -21,7 +21,7 @@ size: 60x16  cursor: hidden
  k/j Move  o Reference  y Copy URL  Esc Back        F1 Help
 
 styles:
-0: 0-5 fg=6 bold; 59 fg=8
+0: 0-5 fg=6 bold
 2: 1-25 fg=4 bold
 3: 2-14 fg=4 bold; 58 fg=8
 4: 2-24 fg=6 bold

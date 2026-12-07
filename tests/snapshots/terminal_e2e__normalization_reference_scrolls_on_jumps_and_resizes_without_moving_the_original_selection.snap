@@ -21,7 +21,7 @@ size: 60x16  cursor: hidden
  k/j Move  Enter Inspect  Y Copy...  BS/Esc Back    F1 Help
 
 styles:
-0: 0-5 fg=6 bold; 59 fg=8
+0: 0-5 fg=6 bold
 2: 1-8 fg=4 bold; 11-23 fg=8; 27-37 fg=4 bold; 43-57 fg=8
 3: 2-6 fg=8; 28-33 fg=8
 4: 2-6 fg=8; 28-33 fg=8
