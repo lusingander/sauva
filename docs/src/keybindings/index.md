@@ -79,7 +79,7 @@ Context: `bookmarks`.
 | Command | Keys | Action |
 | --- | --- | --- |
 | `quit` | <kbd>q</kbd> | Quit |
-| `close` | <kbd>Esc</kbd> | Close Bookmarks and return to the Inspector |
+| `close` | <kbd>Esc</kbd> | Clear an active filter; otherwise close Bookmarks and return to the Inspector |
 | `move_up` | <kbd>k</kbd>, <kbd>Up</kbd> | Select the previous bookmark |
 | `move_down` | <kbd>j</kbd>, <kbd>Down</kbd> | Select the next bookmark |
 | `page_up` | <kbd>Ctrl-U</kbd> | Move up one page |
@@ -89,8 +89,20 @@ Context: `bookmarks`.
 | `activate` | <kbd>Enter</kbd> | Inspect the selected code point |
 | `toggle_bookmark` | <kbd>m</kbd> | Remove the selected bookmark |
 | `switch_sort` | <kbd>s</kbd> | Switch sort order |
+| `filter` | <kbd>/</kbd> | Edit the bookmark filter |
 
 Use <kbd>Backspace</kbd> in the Inspector to return to the list. See [Bookmarks](../features/bookmarks.md) for registration times and storage.
+
+## Bookmarks Filter
+
+Context: `bookmarks_filter`. List navigation, sorting, and removal are inactive while editing the query.
+
+| Command | Keys | Action |
+| --- | --- | --- |
+| `apply` | <kbd>Enter</kbd> | Apply the filter and return to the bookmark list |
+| `close` | <kbd>Esc</kbd> | Clear the filter |
+
+Character keys edit the filter query, as in [Search](#search). Applying an empty query or one containing only ASCII whitespace clears the filter.
 
 ## Sequence
 
