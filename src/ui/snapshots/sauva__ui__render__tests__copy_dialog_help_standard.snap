@@ -2,7 +2,7 @@
 source: src/ui/render.rs
 expression: text
 ---
- sauva / Help                                                                           Copy Dialog
+ sauva / Help
 
  About
   sauva - Terminal Unicode Explorer

@@ -21,7 +21,7 @@ size: 60x16  cursor: hidden
  k/j Target  h/l Format  Enter Copy  Esc Cancel     F1 Help
 
 styles:
-0: 0-5 fg=6 bold; 59 fg=8
+0: 0-5 fg=6 bold
 2: 1-11 fg=4 bold; 31-57 fg=8
 4: 2 fg=8; 3-8 fg=4 bold; 9-57 fg=8
 5: 2 fg=8; 4-11 fg=4 bold; 57 fg=8

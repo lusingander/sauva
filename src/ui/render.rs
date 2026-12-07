@@ -67,33 +67,13 @@ fn render_header(frame: &mut Frame, area: Rect, state: &AppState, color_theme: &
     } else {
         header_location(state, context)
     };
-    let status = if state.help().is_open() {
-        help::context_label(context).to_owned()
-    } else {
-        header_status(state)
-    };
-    let status_width = (Line::from(status.as_str()).width() + 1) as u16;
-    let left = Rect::new(
-        area.x,
-        area.y,
-        area.width.saturating_sub(status_width + 1),
-        area.height,
-    );
-    let location = compact_location(&location, usize::from(left.width.saturating_sub(9)));
+    let location = compact_location(&location, usize::from(area.width.saturating_sub(10)));
 
     frame.render_widget(
         Paragraph::new(Line::from(vec![
             Span::styled(" sauva", color_theme.accent_style()),
             Span::styled(format!(" / {location}"), color_theme.base_style()),
         ])),
-        left,
-    );
-    frame.render_widget(
-        Paragraph::new(Line::styled(
-            format!("{status} "),
-            Style::new().fg(color_theme.muted),
-        ))
-        .alignment(Alignment::Right),
         area,
     );
 }
@@ -134,8 +114,8 @@ fn header_location(state: &AppState, context: Context) -> String {
     }
 }
 
-/// Keep the current screen visible without letting a long breadcrumb overlap
-/// the right-aligned status. Drop parent segments before shortening the leaf.
+/// Keep the current screen visible when the breadcrumb exceeds the header.
+/// Drop parent segments before shortening the leaf.
 fn compact_location(location: &str, width: usize) -> String {
     if Line::from(location).width() <= width {
         return location.to_owned();
@@ -160,17 +140,6 @@ fn compact_location(location: &str, width: usize) -> String {
         String::new()
     } else {
         format!("…{suffix}")
-    }
-}
-
-fn header_status(state: &AppState) -> String {
-    match state.view() {
-        View::Inspector => String::new(),
-        View::Bookmarks => String::new(),
-        View::Normalization => String::new(),
-        View::Browser => String::new(),
-        View::Search => String::new(),
-        View::Sequence => String::new(),
     }
 }
 
@@ -843,8 +812,9 @@ mod tests {
 
     #[test]
     fn long_breadcrumbs_keep_the_leaf_and_fit_the_available_width() {
-        let location = "Sequence / NFC Result 100000/100000 / Inspector";
-        assert_eq!(compact_location(location, 30), "… / Inspector");
+        let location = "Sequence / NFC Result / Inspector";
+        assert_eq!(compact_location(location, 30), "… / NFC Result / Inspector");
+        assert_eq!(compact_location(location, 15), "… / Inspector");
         assert_eq!(compact_location("NFC Result", 7), "…Result");
         assert_eq!(compact_location(location, 0), "");
     }
@@ -855,7 +825,7 @@ mod tests {
         update(&mut state, Action::OpenNormalization);
         update(&mut state, Action::ToggleHelp);
         let text = render_to_text(&state, 100, 30);
-        assert!(text.lines().next().unwrap().ends_with("Normalization"));
+        assert_eq!(text.lines().next().unwrap(), " sauva / Help");
         assert!(text.contains("Keybindings · Normalization"));
         assert!(!text.contains("Sequence / Normalization"));
     }
