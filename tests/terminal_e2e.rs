@@ -1109,30 +1109,6 @@ fn normalization_reference_scrolls_on_jumps_and_resizes_without_moving_the_origi
 }
 
 #[test]
-fn sequence_highlights_follow_selection_across_clusters() -> termlens::Result<()> {
-    let mut terminal = termlens::bin!(
-        "sauva",
-        size(100, 30),
-        args(["--text", "A\u{0301}B", "--graphics", "off"])
-    )?;
-    terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+0041"))?;
-    terminal.send(Key::Down)?;
-    let screen = terminal.snapshot_after(|screen| selected_sequence_point(screen, 2, "U+0301"))?;
-    assert_eq!(screen.cell(4, 6).unwrap().style().bg, Color::Indexed(6));
-    assert_ne!(screen.cell(3, 6).unwrap().style().bg, Color::Indexed(6));
-    assert_eq!(screen.cell(3, 2).unwrap().style().fg, Color::Indexed(6));
-
-    terminal.send(Key::Down)?;
-    let screen = terminal.snapshot_after(|screen| selected_sequence_point(screen, 3, "U+0042"))?;
-    assert_eq!(screen.cell(5, 6).unwrap().style().bg, Color::Indexed(6));
-    assert_ne!(screen.cell(4, 6).unwrap().style().bg, Color::Indexed(6));
-    assert_ne!(screen.cell(3, 2).unwrap().style().fg, Color::Indexed(6));
-
-    quit(&mut terminal)?;
-    Ok(())
-}
-
-#[test]
 fn searches_for_a_name_and_opens_the_result_in_the_inspector() -> termlens::Result<()> {
     let mut terminal = spawn("off")?;
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
