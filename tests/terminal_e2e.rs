@@ -15,7 +15,7 @@ fn selected_property(screen: &Screen, label: &str) -> bool {
     })
 }
 
-fn selected_bookmark(screen: &Screen, code_point: &str) -> bool {
+fn selected_list_item(screen: &Screen, code_point: &str) -> bool {
     (3..screen.rows()).any(|row| {
         screen
             .row_text(row)
@@ -201,26 +201,26 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
     })?;
     terminal.send(Key::Char('M'))?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("2 bookmarks") && selected_bookmark(screen, "U+0041")
+        screen.row_text(2).contains("2 bookmarks") && selected_list_item(screen, "U+0041")
     })?;
     terminal.send(Key::Char('j'))?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("2 bookmarks")
-            && selected_bookmark(screen, "U+2192")
+            && selected_list_item(screen, "U+2192")
             && screen.contains("02/01/2020 12:04:05 JST")
     })?;
     terminal.send(Key::Char('s'))?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("Oldest first")
             && screen.row_text(2).contains("2 bookmarks")
-            && selected_bookmark(screen, "U+2192")
+            && selected_list_item(screen, "U+2192")
     })?;
     terminal.send(Key::F(1))?;
     terminal.wait_until(|screen| screen.contains("Keybindings · Bookmarks"))?;
     terminal.send(Key::F(1))?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("2 bookmarks")
-            && selected_bookmark(screen, "U+2192")
+            && selected_list_item(screen, "U+2192")
             && screen.row_text(2).contains("Oldest first")
     })?;
     terminal.send(Key::Enter)?;
@@ -230,7 +230,7 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
     terminal.send(Key::Backspace)?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("2 bookmarks")
-            && selected_bookmark(screen, "U+2192")
+            && selected_list_item(screen, "U+2192")
             && screen.row_text(2).contains("Oldest first")
     })?;
     resize_and_wait(&mut terminal, 60, 16, |screen| {
@@ -240,7 +240,7 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
     terminal.wait_until(|screen| {
         footer_contains(screen, &["Removed bookmark U+2192"])
             && screen.row_text(2).contains("1 bookmark")
-            && selected_bookmark(screen, "U+0041")
+            && selected_list_item(screen, "U+0041")
     })?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
@@ -251,7 +251,7 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
     terminal.send(Key::Char('M'))?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("1 bookmark")
-            && selected_bookmark(screen, "U+0041")
+            && selected_list_item(screen, "U+0041")
             && screen.row_text(2).contains("Oldest first")
     })?;
     terminal.send(Key::Esc)?;
@@ -265,7 +265,7 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
     restored.send(Key::Char('M'))?;
     restored.wait_until(|screen| {
         screen.row_text(2).contains("1 bookmark")
-            && selected_bookmark(screen, "U+0041")
+            && selected_list_item(screen, "U+0041")
             && screen.row_text(2).contains("Newest first")
     })?;
     restored.send(Key::Char('m'))?;
@@ -324,7 +324,7 @@ fn bookmark_sort_switches_with_a_custom_key_without_writing_the_file() -> termle
     terminal.send(Key::Char('M'))?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("3 bookmarks")
-            && selected_bookmark(screen, "U+0041")
+            && selected_list_item(screen, "U+0041")
             && screen.row_text(2).contains("Newest first")
             && footer_contains(screen, &["o Sort"])
     })?;
@@ -347,7 +347,7 @@ fn bookmark_sort_switches_with_a_custom_key_without_writing_the_file() -> termle
             screen.row_text(2).contains(label) && screen.row_text(3).contains(first)
         })?;
         assert!(
-            screen.row_text(2).contains("3 bookmarks") && selected_bookmark(&screen, "U+0041"),
+            screen.row_text(2).contains("3 bookmarks") && selected_list_item(&screen, "U+0041"),
             "{screen}"
         );
     }
@@ -1359,7 +1359,7 @@ fn filters_blocks_and_returns_through_help_resizes_and_code_points() -> termlens
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("Filter  latin")
-            && screen.row_text(0).contains("10 blocks")
+            && screen.row_text(4).contains("10 / 346 blocks")
             && footer_contains(screen, &["Enter Apply"])
     })?;
     resize_and_wait(&mut terminal, 60, 16, |screen| {
@@ -1370,19 +1370,17 @@ fn filters_blocks_and_returns_through_help_resizes_and_code_points() -> termlens
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("Filter: latin")
-            && screen.row_text(0).contains("U+0000")
+            && selected_list_item(screen, "Basic Latin")
             && footer_contains(screen, &["/ Filter", "Esc Clear"])
     })?;
     terminal.send(Key::Char('j'))?;
-    terminal.wait_until(|screen| screen.row_text(0).contains("U+0080"))?;
+    terminal.wait_until(|screen| selected_list_item(screen, "Latin-1 Supplement"))?;
     terminal.send(Key::Enter)?;
-    terminal.wait_until(|screen| {
-        screen.contains("Block Code Points") && screen.row_text(0).contains("U+0080")
-    })?;
+    terminal.wait_until(|screen| screen.row_text(2).contains("Block Code Points · U+0080"))?;
     terminal.send(Key::Backspace)?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("Filter: latin")
-            && screen.row_text(0).contains("U+0080")
+            && selected_list_item(screen, "Latin-1 Supplement")
             && footer_contains(screen, &["/ Filter", "Esc Clear"])
     })?;
     resize_and_wait(&mut terminal, 100, 30, |screen| {
@@ -1391,12 +1389,12 @@ fn filters_blocks_and_returns_through_help_resizes_and_code_points() -> termlens
             && footer_contains(screen, &["Esc Clear", "F1 Help"])
     })?;
     terminal.send(Key::Char('G'))?;
-    terminal.wait_until(|screen| screen.row_text(0).contains("U+1DF00"))?;
+    terminal.wait_until(|screen| selected_list_item(screen, "Latin Extended-G"))?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
         screen.row_text(2).trim_start().starts_with("Blocks")
             && !screen.row_text(2).contains("Filter:")
-            && screen.row_text(0).contains("U+1DF00")
+            && selected_list_item(screen, "Latin Extended-G")
             && screen.contains("01DF00–01DFFF  Latin Extended-G")
             && footer_contains(screen, &["/ Filter", "Esc Close"])
     })?;
@@ -1474,7 +1472,7 @@ fn block_filter_uses_custom_bindings_and_input_cursor_without_changing_search()
     terminal.wait_until(|screen| {
         screen.row_text(2).trim_start().starts_with("Blocks")
             && !screen.row_text(2).contains("Filter:")
-            && screen.row_text(0).contains("U+2190")
+            && selected_list_item(screen, "Arrows")
             && footer_contains(screen, &["F5 Close"])
     })?;
     terminal.send(Key::Char('f'))?;

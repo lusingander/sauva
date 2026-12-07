@@ -2,9 +2,9 @@
 source: src/ui/render.rs
 expression: "render_to_text(&state, width, height)"
 ---
- sauva / Browse / Code Points                                                                                                      U+10FFFF
+ sauva / Browse / Code Points
 
- Code Points                             U+10FF00–U+10FFFF  │ Selection
+ Code Points · U+10FFFF                  U+10FF00–U+10FFFF  │ Selection
           0  1  2  3  4  5  6  7  8  9  A  B  C  D  E  F    │  Character        <NONCHARACTER>
   10FF00  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·    │  Code Point       U+10FFFF
   10FF10  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·    │  Primary Name     Unassigned

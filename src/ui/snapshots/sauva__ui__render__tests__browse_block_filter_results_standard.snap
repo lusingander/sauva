@@ -2,11 +2,11 @@
 source: src/ui/render.rs
 expression: "render_to_text(&state, width, height)"
 ---
- sauva / Browse / Blocks                                                                  10 blocks
+ sauva / Browse / Blocks
 
  Filter  latin                                              │ Selection
 ─────────────────────────────────────────────────────────── │  No block selected
- Blocks                                           10 / 346  │
+ Blocks                                    10 / 346 blocks  │
    000000–00007F  Basic Latin                               │
    000080–0000FF  Latin-1 Supplement                        │
    000100–00017F  Latin Extended-A                          │

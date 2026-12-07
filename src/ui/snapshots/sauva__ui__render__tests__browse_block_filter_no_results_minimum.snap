@@ -2,11 +2,11 @@
 source: src/ui/render.rs
 expression: "render_to_text(&state, width, height)"
 ---
- sauva / Browse / Blocks                           0 blocks
+ sauva / Browse / Blocks
 
  Filter  not a block
 ───────────────────────────────────────────────────────────
- Blocks                                            0 / 346
+ Blocks                                     0 / 346 blocks
   No matching blocks
 
 

@@ -171,16 +171,7 @@ fn header_status(state: &AppState) -> String {
         View::Inspector => String::new(),
         View::Bookmarks => String::new(),
         View::Normalization => state.normalization().unwrap().form().label().to_owned(),
-        View::Browser => state.browse().map_or_else(String::new, |browse| {
-            if browse.level() == crate::browser::BrowseLevel::Block
-                && (browse.is_editing_block_filter() || browse.selected_block().is_none())
-            {
-                let count = browse.block_count();
-                format!("{count} {}", if count == 1 { "block" } else { "blocks" })
-            } else {
-                browse.cursor().to_string()
-            }
-        }),
+        View::Browser => String::new(),
         View::Search => String::new(),
         View::Sequence => {
             let sequence = state
@@ -373,10 +364,17 @@ mod tests {
             assert!(
                 editing_text
                     .lines()
+                    .nth(4)
+                    .unwrap()
+                    .split('│')
                     .next()
                     .unwrap()
                     .trim_end()
-                    .ends_with(&format!("{} blocks", state.browse().unwrap().block_count()))
+                    .ends_with(&format!(
+                        "{} / {} blocks",
+                        state.browse().unwrap().block_count(),
+                        crate::unicode::UnicodeDatabase::blocks().len()
+                    ))
             );
             if width >= 100 {
                 assert!(editing_text.contains("No block selected"));
@@ -387,13 +385,6 @@ mod tests {
             let applied = render_to_buffer(&state, width, height, &theme);
             assert_eq!(applied[(3, 3)].bg, theme.selection.bg);
             let text = render_to_text(&state, width, height);
-            assert!(
-                text.lines()
-                    .next()
-                    .unwrap()
-                    .trim_end()
-                    .ends_with(&state.browse().unwrap().cursor().to_string())
-            );
             let heading = text
                 .lines()
                 .nth(2)
@@ -402,9 +393,9 @@ mod tests {
                 .next()
                 .unwrap()
                 .trim();
-            assert!(heading.starts_with("Blocks  "));
+            assert!(heading.starts_with("Blocks · Filter: latin"));
             assert!(heading.ends_with(&format!(
-                "Filter: latin · {} / {}",
+                "{} / {} blocks",
                 state.browse().unwrap().block_count(),
                 crate::unicode::UnicodeDatabase::blocks().len()
             )));
@@ -431,13 +422,13 @@ mod tests {
                     .next()
                     .unwrap()
                     .trim();
-                assert!(list_heading.starts_with("Blocks  "));
+                assert!(list_heading.starts_with("Blocks · Filter: "));
                 assert!(list_heading.contains("Filter: "));
                 assert!(list_heading.ends_with(&format!(
-                    "0 / {}",
+                    "0 / {} blocks",
                     crate::unicode::UnicodeDatabase::blocks().len()
                 )));
-                assert!(list_heading.contains("… · "));
+                assert!(list_heading.contains("…  "));
                 update(&mut state, Action::OpenBlockFilter);
                 assert_eq!(
                     state.browse().unwrap().block_filter().unwrap().value(),

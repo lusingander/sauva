@@ -134,29 +134,26 @@ fn render_block_navigator(
             .value()
             .trim_matches(|character: char| character.is_ascii_whitespace())
     });
-    let count = browse.block_filter().map(|_| {
+    let count = if browse.block_filter().is_some() {
         format!(
-            "{} / {}",
+            "{} / {} blocks",
             browse.block_count(),
             UnicodeDatabase::blocks().len()
         )
-    });
-    let secondary = count.map(|count| {
-        if !browse.is_editing_block_filter()
-            && let Some(query) = query
-        {
-            let heading = workspace::primary_section(area).heading;
-            let suffix = format!(" · {count}");
-            let query_width = usize::from(heading.width).saturating_sub(
-                Line::from("Blocks  ").width() + Line::from(suffix.as_str()).width(),
-            );
-            format!("{}{suffix}", applied_filter_label(query, query_width))
-        } else {
-            count
-        }
-    });
-    let content =
-        workspace::render_primary_heading(frame, area, "Blocks", secondary.as_deref(), color_theme);
+    } else {
+        format!("{} blocks", browse.block_count())
+    };
+    let title = if !browse.is_editing_block_filter()
+        && let Some(query) = query
+    {
+        let heading = workspace::primary_section(area).heading;
+        let query_width = usize::from(heading.width)
+            .saturating_sub(Line::from("Blocks ·   ").width() + Line::from(count.as_str()).width());
+        format!("Blocks · {}", applied_filter_label(query, query_width))
+    } else {
+        "Blocks".to_owned()
+    };
+    let content = workspace::render_primary_heading(frame, area, &title, Some(&count), color_theme);
     let rows = if browse.block_count() == 0 {
         vec![Line::styled(
             "No matching blocks",
@@ -415,8 +412,9 @@ fn render_code_point_table(
     } else {
         "Code Points"
     };
+    let title = format!("{title} · {cursor}");
     let range = format!("{page_start}–{page_end}");
-    let content = workspace::render_primary_heading(frame, area, title, Some(&range), color_theme);
+    let content = workspace::render_primary_heading(frame, area, &title, Some(&range), color_theme);
     frame.render_widget(Paragraph::new(rows), content);
 }
 
