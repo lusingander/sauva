@@ -169,16 +169,7 @@ fn compact_location(location: &str, width: usize) -> String {
 fn header_status(state: &AppState) -> String {
     match state.view() {
         View::Inspector => String::new(),
-        View::Bookmarks => {
-            let count = state.bookmarks().entries().len();
-            let label = format!(
-                "{count} {}",
-                if count == 1 { "bookmark" } else { "bookmarks" }
-            );
-            state.bookmarks().selected().map_or(label.clone(), |entry| {
-                format!("{label} · {}", entry.code_point())
-            })
-        }
+        View::Bookmarks => String::new(),
         View::Normalization => state.normalization().unwrap().form().label().to_owned(),
         View::Browser => state.browse().map_or_else(String::new, |browse| {
             if browse.level() == crate::browser::BrowseLevel::Block

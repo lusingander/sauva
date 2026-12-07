@@ -15,6 +15,18 @@ fn selected_property(screen: &Screen, label: &str) -> bool {
     })
 }
 
+fn selected_bookmark(screen: &Screen, code_point: &str) -> bool {
+    (3..screen.rows()).any(|row| {
+        screen
+            .row_text(row)
+            .split('│')
+            .next()
+            .unwrap()
+            .contains(code_point)
+            && screen.cell(row, 3).unwrap().style().bg == Color::Indexed(6)
+    })
+}
+
 fn footer_contains(screen: &Screen, texts: &[&str]) -> bool {
     let footer = screen.row_text(screen.rows() - 1);
     texts.iter().all(|text| footer.contains(text))
@@ -188,22 +200,27 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
             && footer_contains(screen, &["Bookmarked U+0041"])
     })?;
     terminal.send(Key::Char('M'))?;
-    terminal.wait_until(|screen| screen.row_text(0).contains("2 bookmarks · U+0041"))?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("2 bookmarks") && selected_bookmark(screen, "U+0041")
+    })?;
     terminal.send(Key::Char('j'))?;
     terminal.wait_until(|screen| {
-        screen.row_text(0).contains("2 bookmarks · U+2192")
+        screen.row_text(2).contains("2 bookmarks")
+            && selected_bookmark(screen, "U+2192")
             && screen.contains("02/01/2020 12:04:05 JST")
     })?;
     terminal.send(Key::Char('s'))?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("Oldest first")
-            && screen.row_text(0).contains("2 bookmarks · U+2192")
+            && screen.row_text(2).contains("2 bookmarks")
+            && selected_bookmark(screen, "U+2192")
     })?;
     terminal.send(Key::F(1))?;
     terminal.wait_until(|screen| screen.contains("Keybindings · Bookmarks"))?;
     terminal.send(Key::F(1))?;
     terminal.wait_until(|screen| {
-        screen.row_text(0).contains("2 bookmarks · U+2192")
+        screen.row_text(2).contains("2 bookmarks")
+            && selected_bookmark(screen, "U+2192")
             && screen.row_text(2).contains("Oldest first")
     })?;
     terminal.send(Key::Enter)?;
@@ -212,7 +229,8 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
     })?;
     terminal.send(Key::Backspace)?;
     terminal.wait_until(|screen| {
-        screen.row_text(0).contains("2 bookmarks · U+2192")
+        screen.row_text(2).contains("2 bookmarks")
+            && selected_bookmark(screen, "U+2192")
             && screen.row_text(2).contains("Oldest first")
     })?;
     resize_and_wait(&mut terminal, 60, 16, |screen| {
@@ -221,7 +239,8 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
     terminal.send(Key::Char('m'))?;
     terminal.wait_until(|screen| {
         footer_contains(screen, &["Removed bookmark U+2192"])
-            && screen.row_text(0).contains("1 bookmark · U+0041")
+            && screen.row_text(2).contains("1 bookmark")
+            && selected_bookmark(screen, "U+0041")
     })?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
@@ -231,7 +250,8 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
     })?;
     terminal.send(Key::Char('M'))?;
     terminal.wait_until(|screen| {
-        screen.row_text(0).contains("1 bookmark · U+0041")
+        screen.row_text(2).contains("1 bookmark")
+            && selected_bookmark(screen, "U+0041")
             && screen.row_text(2).contains("Oldest first")
     })?;
     terminal.send(Key::Esc)?;
@@ -244,7 +264,8 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
     restored.wait_until(|screen| screen.row_text(2).contains("U+0041 · * Bookmarked"))?;
     restored.send(Key::Char('M'))?;
     restored.wait_until(|screen| {
-        screen.row_text(0).contains("1 bookmark · U+0041")
+        screen.row_text(2).contains("1 bookmark")
+            && selected_bookmark(screen, "U+0041")
             && screen.row_text(2).contains("Newest first")
     })?;
     restored.send(Key::Char('m'))?;
@@ -252,7 +273,7 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
         screen.contains("No bookmarks yet") && screen.contains("Removed bookmark U+0041")
     })?;
     restored.send(Key::Enter)?;
-    restored.wait_until(|screen| screen.row_text(0).contains("0 bookmarks"))?;
+    restored.wait_until(|screen| screen.row_text(2).contains("0 bookmarks"))?;
     restored.send(Key::Esc)?;
     restored.wait_until(|screen| {
         screen.contains("Identity") && !screen.row_text(2).contains("Bookmarked")
@@ -302,7 +323,8 @@ fn bookmark_sort_switches_with_a_custom_key_without_writing_the_file() -> termle
     terminal.wait_until(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
     terminal.send(Key::Char('M'))?;
     terminal.wait_until(|screen| {
-        screen.row_text(0).contains("3 bookmarks · U+0041")
+        screen.row_text(2).contains("3 bookmarks")
+            && selected_bookmark(screen, "U+0041")
             && screen.row_text(2).contains("Newest first")
             && footer_contains(screen, &["o Sort"])
     })?;
@@ -325,7 +347,7 @@ fn bookmark_sort_switches_with_a_custom_key_without_writing_the_file() -> termle
             screen.row_text(2).contains(label) && screen.row_text(3).contains(first)
         })?;
         assert!(
-            screen.row_text(0).contains("3 bookmarks · U+0041"),
+            screen.row_text(2).contains("3 bookmarks") && selected_bookmark(&screen, "U+0041"),
             "{screen}"
         );
     }
