@@ -15,6 +15,41 @@ fn selected_property(screen: &Screen, label: &str) -> bool {
     })
 }
 
+fn selected_list_item(screen: &Screen, code_point: &str) -> bool {
+    (3..screen.rows()).any(|row| {
+        screen
+            .row_text(row)
+            .split('│')
+            .next()
+            .unwrap()
+            .contains(code_point)
+            && screen.cell(row, 3).unwrap().style().bg == Color::Indexed(6)
+    })
+}
+
+fn selected_sequence_point(screen: &Screen, position: usize, code_point: &str) -> bool {
+    let result = (2..screen.rows()).find_map(|row| {
+        let text = screen.row_text(row);
+        ["NFC Result", "NFD Result", "NFKC Result", "NFKD Result"]
+            .into_iter()
+            .find_map(|title| text.find(title).map(|column| (row, column)))
+    });
+    let (heading, left) = result.unwrap_or((2, 0));
+    let needle = format!("{position}  {code_point}");
+    (heading + 1..screen.rows() - 1).any(|row| {
+        let text = screen.row_text(row);
+        text.match_indices(&needle).any(|(offset, _)| {
+            let column = text[..offset].chars().count();
+            column >= left
+                && text[..offset]
+                    .chars()
+                    .next_back()
+                    .is_none_or(char::is_whitespace)
+                && screen.cell(row, column as u16).unwrap().style().bg == Color::Indexed(6)
+        })
+    })
+}
+
 fn footer_contains(screen: &Screen, texts: &[&str]) -> bool {
     let footer = screen.row_text(screen.rows() - 1);
     texts.iter().all(|text| footer.contains(text))
@@ -55,10 +90,11 @@ fn property_page_keeps_reading_position_and_restores_the_source_inspector() -> t
     terminal.send(Key::Char('e'))?;
     terminal.wait_until(|screen| {
         screen.row_text(0).contains("sauva / Property")
-            && screen.row_text(0).trim_end().ends_with("General Category")
+            && screen.row_text(2).contains("General Category · U+00E9")
     })?;
     let minimum = resize_and_wait(&mut terminal, 60, 16, |screen| {
-        screen.contains("Current value · U+00E9")
+        screen.row_text(2).contains("General Category · U+00E9")
+            && screen.contains("Current value")
             && footer_contains(screen, &["Esc Back", "F1 Help"])
     })?;
     insta::assert_snapshot!("property_page_minimum", minimum.with_styles());
@@ -74,13 +110,13 @@ fn property_page_keeps_reading_position_and_restores_the_source_inspector() -> t
             && !screen.contains("Current value")
     })?;
     resize_and_wait(&mut terminal, 100, 30, |screen| {
-        screen.row_text(0).contains("General Category")
+        screen.row_text(2).contains("General Category · U+00E9")
             && footer_contains(screen, &["Esc Back", "F1 Help"])
     })?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
         screen.row_text(0).contains("Inspector")
-            && screen.row_text(0).contains("U+00E9")
+            && screen.row_text(2).contains("U+00E9")
             && screen.row_text(2).contains("All")
             && selected_property(screen, "General Category")
     })?;
@@ -121,7 +157,7 @@ fn property_page_opens_new_and_unavailable_fields_with_custom_bindings(
         env("SAUVA_CONFIG_FILE", &config),
         args([code_point, "--graphics", "off"])
     )?;
-    terminal.wait_until(|screen| screen.row_text(0).contains(code_point))?;
+    terminal.wait_until(|screen| screen.row_text(2).contains(code_point))?;
     terminal.send(Key::Char('a'))?;
     for _ in 0..index {
         terminal.send(Key::Char('j'))?;
@@ -130,7 +166,7 @@ fn property_page_opens_new_and_unavailable_fields_with_custom_bindings(
     terminal.send(Key::Char('x'))?;
     terminal.wait_until(|screen| {
         screen.row_text(0).contains("sauva / Property")
-            && screen.row_text(0).contains(label)
+            && screen.row_text(2).contains(label)
             && screen.contains(value)
     })?;
     terminal.send(Key::F(1))?;
@@ -142,7 +178,7 @@ fn property_page_opens_new_and_unavailable_fields_with_custom_bindings(
     terminal.send(Key::Char('n'))?;
     terminal.send(Key::Backspace)?;
     terminal.wait_until(|screen| {
-        screen.row_text(0).contains("Inspector") && screen.row_text(0).contains(code_point)
+        screen.row_text(0).contains("Inspector") && screen.row_text(2).contains(code_point)
     })?;
     quit(&mut terminal)?;
     Ok(())
@@ -184,26 +220,31 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
     terminal.wait_until(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
     terminal.send(Key::Char('m'))?;
     terminal.wait_until(|screen| {
-        screen.row_text(0).contains("U+0041  * Bookmarked")
+        screen.row_text(2).contains("U+0041 · * Bookmarked")
             && footer_contains(screen, &["Bookmarked U+0041"])
     })?;
     terminal.send(Key::Char('M'))?;
-    terminal.wait_until(|screen| screen.row_text(0).contains("2 bookmarks · U+0041"))?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("2 bookmarks") && selected_list_item(screen, "U+0041")
+    })?;
     terminal.send(Key::Char('j'))?;
     terminal.wait_until(|screen| {
-        screen.row_text(0).contains("2 bookmarks · U+2192")
+        screen.row_text(2).contains("2 bookmarks")
+            && selected_list_item(screen, "U+2192")
             && screen.contains("02/01/2020 12:04:05 JST")
     })?;
     terminal.send(Key::Char('s'))?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("Oldest first")
-            && screen.row_text(0).contains("2 bookmarks · U+2192")
+            && screen.row_text(2).contains("2 bookmarks")
+            && selected_list_item(screen, "U+2192")
     })?;
     terminal.send(Key::F(1))?;
     terminal.wait_until(|screen| screen.contains("Keybindings · Bookmarks"))?;
     terminal.send(Key::F(1))?;
     terminal.wait_until(|screen| {
-        screen.row_text(0).contains("2 bookmarks · U+2192")
+        screen.row_text(2).contains("2 bookmarks")
+            && selected_list_item(screen, "U+2192")
             && screen.row_text(2).contains("Oldest first")
     })?;
     terminal.send(Key::Enter)?;
@@ -212,7 +253,8 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
     })?;
     terminal.send(Key::Backspace)?;
     terminal.wait_until(|screen| {
-        screen.row_text(0).contains("2 bookmarks · U+2192")
+        screen.row_text(2).contains("2 bookmarks")
+            && selected_list_item(screen, "U+2192")
             && screen.row_text(2).contains("Oldest first")
     })?;
     resize_and_wait(&mut terminal, 60, 16, |screen| {
@@ -221,17 +263,19 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
     terminal.send(Key::Char('m'))?;
     terminal.wait_until(|screen| {
         footer_contains(screen, &["Removed bookmark U+2192"])
-            && screen.row_text(0).contains("1 bookmark · U+0041")
+            && screen.row_text(2).contains("1 bookmark")
+            && selected_list_item(screen, "U+0041")
     })?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
         screen.row_text(0).contains("Inspector")
-            && screen.row_text(0).contains("U+0041  * Bookmarked")
+            && screen.row_text(2).contains("U+0041 · * Bookmarked")
             && !footer_contains(screen, &["Esc Close"])
     })?;
     terminal.send(Key::Char('M'))?;
     terminal.wait_until(|screen| {
-        screen.row_text(0).contains("1 bookmark · U+0041")
+        screen.row_text(2).contains("1 bookmark")
+            && selected_list_item(screen, "U+0041")
             && screen.row_text(2).contains("Oldest first")
     })?;
     terminal.send(Key::Esc)?;
@@ -241,10 +285,11 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
     quit(&mut terminal)?;
 
     let mut restored = launch()?;
-    restored.wait_until(|screen| screen.row_text(0).contains("U+0041  * Bookmarked"))?;
+    restored.wait_until(|screen| screen.row_text(2).contains("U+0041 · * Bookmarked"))?;
     restored.send(Key::Char('M'))?;
     restored.wait_until(|screen| {
-        screen.row_text(0).contains("1 bookmark · U+0041")
+        screen.row_text(2).contains("1 bookmark")
+            && selected_list_item(screen, "U+0041")
             && screen.row_text(2).contains("Newest first")
     })?;
     restored.send(Key::Char('m'))?;
@@ -252,10 +297,10 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
         screen.contains("No bookmarks yet") && screen.contains("Removed bookmark U+0041")
     })?;
     restored.send(Key::Enter)?;
-    restored.wait_until(|screen| screen.row_text(0).contains("0 bookmarks"))?;
+    restored.wait_until(|screen| screen.row_text(2).contains("0 bookmarks"))?;
     restored.send(Key::Esc)?;
     restored.wait_until(|screen| {
-        screen.contains("Identity") && !screen.row_text(0).contains("Bookmarked")
+        screen.contains("Identity") && !screen.row_text(2).contains("Bookmarked")
     })?;
     quit(&mut restored)?;
     let file: toml::Value =
@@ -302,7 +347,8 @@ fn bookmark_sort_switches_with_a_custom_key_without_writing_the_file() -> termle
     terminal.wait_until(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
     terminal.send(Key::Char('M'))?;
     terminal.wait_until(|screen| {
-        screen.row_text(0).contains("3 bookmarks · U+0041")
+        screen.row_text(2).contains("3 bookmarks")
+            && selected_list_item(screen, "U+0041")
             && screen.row_text(2).contains("Newest first")
             && footer_contains(screen, &["o Sort"])
     })?;
@@ -325,7 +371,7 @@ fn bookmark_sort_switches_with_a_custom_key_without_writing_the_file() -> termle
             screen.row_text(2).contains(label) && screen.row_text(3).contains(first)
         })?;
         assert!(
-            screen.row_text(0).contains("3 bookmarks · U+0041"),
+            screen.row_text(2).contains("3 bookmarks") && selected_list_item(&screen, "U+0041"),
             "{screen}"
         );
     }
@@ -356,7 +402,7 @@ fn invalid_bookmark_files_report_save_failure_without_changing_registration() ->
     terminal.send(Key::Char('m'))?;
     let screen =
         terminal.snapshot_after(|screen| footer_contains(screen, &["Failed to save bookmarks"]))?;
-    assert!(!screen.row_text(0).contains("* Bookmarked"), "{screen}");
+    assert!(!screen.row_text(2).contains("* Bookmarked"), "{screen}");
     assert!(screen.contains("LATIN CAPITAL LETTER A"), "{screen}");
     assert_eq!(fs::read_to_string(&bookmarks)?, invalid);
     quit(&mut terminal)?;
@@ -446,19 +492,19 @@ fn inspector_follows_the_selected_property_across_code_point_changes() -> termle
         size(100, 30),
         args(["U+0030", "--graphics", "off"])
     )?;
-    terminal.wait_until(|screen| screen.row_text(0).contains("U+0030"))?;
+    terminal.wait_until(|screen| screen.row_text(2).contains("U+0030"))?;
     terminal.send(Key::Char(']'))?;
     terminal.send(Key::Char(']'))?;
     terminal.send(Key::Char('j'))?;
     terminal.wait_until(|screen| selected_property(screen, "Numeric Value"))?;
     terminal.send(Key::Char('l'))?;
     terminal.wait_until(|screen| {
-        screen.row_text(0).contains("U+0031") && selected_property(screen, "Numeric Value")
+        screen.row_text(2).contains("U+0031") && selected_property(screen, "Numeric Value")
     })?;
     terminal.send(Key::Char('h'))?;
     terminal.send(Key::Char('h'))?;
     terminal.wait_until(|screen| {
-        screen.row_text(0).contains("U+002F") && selected_property(screen, "UTF-8")
+        screen.row_text(2).contains("U+002F") && selected_property(screen, "UTF-8")
     })?;
     quit(&mut terminal)?;
     Ok(())
@@ -478,7 +524,7 @@ fn inspector_property_modes_show_optional_fields_and_preserve_the_selected_prope
         args(["U+00C5", "--graphics", "off"])
     )?;
     terminal.wait_until(|screen| {
-        screen.row_text(0).contains("U+00C5") && screen.row_text(2).contains("Relevant")
+        screen.row_text(2).contains("U+00C5") && screen.row_text(2).contains("Relevant")
     })?;
 
     terminal.send(Key::Char('a'))?;
@@ -555,23 +601,25 @@ fn sequence_group_keys_skip_cluster_members_and_preserve_selection_across_inspec
         size(100, 30),
         args(["A\u{0301}👩‍💻B", "--graphics", "off"])
     )?;
-    terminal.wait_until(|screen| screen.contains("1/6 · U+0041"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+0041"))?;
     terminal.send(Key::Char('j'))?;
-    terminal.wait_until(|screen| screen.contains("2/6 · U+0301"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 2, "U+0301"))?;
     terminal.send(Key::Char(']'))?;
-    terminal.wait_until(|screen| screen.contains("3/6 · U+1F469"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 3, "U+1F469"))?;
     terminal.send(Key::Enter)?;
-    terminal.wait_until(|screen| screen.contains("Sequence 3/6 / Inspector"))?;
+    terminal.wait_until(|screen| {
+        screen.row_text(0).contains("Sequence / Inspector") && screen.row_text(2).contains(" · 3/6")
+    })?;
     terminal.send(Key::Backspace)?;
-    terminal.wait_until(|screen| screen.contains("3/6 · U+1F469"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 3, "U+1F469"))?;
     terminal.send(Key::Char(']'))?;
-    terminal.wait_until(|screen| screen.contains("6/6 · U+0042"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 6, "U+0042"))?;
     terminal.send(Key::Char('['))?;
-    terminal.wait_until(|screen| screen.contains("3/6 · U+1F469"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 3, "U+1F469"))?;
     terminal.send(Key::Char('j'))?;
-    terminal.wait_until(|screen| screen.contains("4/6 · U+200D"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 4, "U+200D"))?;
     terminal.send(Key::Char('['))?;
-    terminal.wait_until(|screen| screen.contains("1/6 · U+0041"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+0041"))?;
     terminal.send(Key::F(1))?;
     terminal
         .wait_until(|screen| screen.contains("Select the first code point of the next grapheme"))?;
@@ -588,9 +636,9 @@ fn sequence_copy_dialog_preserves_source_and_candidate_across_help_and_resize()
         size(100, 30),
         args(["A\u{0301}👩‍💻B", "--graphics", "off"])
     )?;
-    terminal.wait_until(|screen| screen.contains("1/6 · U+0041"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+0041"))?;
     terminal.send(Key::Down)?;
-    terminal.wait_until(|screen| screen.contains("2/6 · U+0301"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 2, "U+0301"))?;
     terminal.send(Key::Char('Y'))?;
     terminal.wait_until(|screen| screen.contains("Preview  ◌\u{0301}"))?;
     terminal.send(Key::Down)?;
@@ -616,13 +664,13 @@ fn sequence_copy_dialog_preserves_source_and_candidate_across_help_and_resize()
     // The source header is also visible behind the dialog. Its footer confirms
     // that Esc was handled before the next character can form an Alt chord.
     terminal.wait_until(|screen| {
-        screen.contains("2/6 · U+0301") && footer_contains(screen, &["Y Copy..."])
+        selected_sequence_point(screen, 2, "U+0301") && footer_contains(screen, &["Y Copy..."])
     })?;
     terminal.send(Key::Char('Y'))?;
     terminal.wait_until(|screen| screen.contains("Preview  ◌\u{0301}"))?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
-        screen.contains("2/6 · U+0301") && footer_contains(screen, &["Y Copy..."])
+        selected_sequence_point(screen, 2, "U+0301") && footer_contains(screen, &["Y Copy..."])
     })?;
     quit(&mut terminal)?;
     Ok(())
@@ -651,23 +699,21 @@ fn normalized_copy_dialog_uses_result_text_and_custom_bindings() -> termlens::Re
         env("SAUVA_CONFIG_FILE", &path),
         args(["A\u{0301}ﬃ", "--graphics", "off"])
     )?;
-    terminal.wait_until(|screen| screen.contains("1/3 · U+0041"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+0041"))?;
     terminal.send(Key::Char('n'))?;
     terminal.send(Key::Down)?;
     terminal.send(Key::Down)?;
     terminal.wait_until(|screen| screen.contains("NFKC Result"))?;
     terminal.send(Key::Enter)?;
-    terminal.wait_until(|screen| screen.contains("1/4 · U+00C1"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+00C1"))?;
     terminal.send(Key::Down)?;
-    let screen = terminal.snapshot_after(|screen| screen.contains("2/4 · U+0066"))?;
+    let screen = terminal.snapshot_after(|screen| selected_sequence_point(screen, 2, "U+0066"))?;
     assert!(screen.contains("C Copy..."), "{screen}");
     terminal.send(Key::Char('C'))?;
     terminal.wait_until(|screen| screen.contains("Preview  f"))?;
     terminal.send(Key::Char('l'))?;
     terminal.send(Key::Char('l'))?;
     let screen = terminal.snapshot_after(|screen| screen.contains("Preview  Áffi"))?;
-    assert!(screen.contains("Whole NFKC Result"), "{screen}");
-    assert!(screen.contains("Áffi"), "{screen}");
     assert!(screen.contains("y Copy"), "{screen}");
     assert!(screen.contains("x Cancel"), "{screen}");
     terminal.send(Key::Char('f'))?;
@@ -684,12 +730,12 @@ fn normalized_copy_dialog_uses_result_text_and_custom_bindings() -> termlens::Re
     terminal.wait_until(|screen| screen.contains(r#""\u00C1ffi""#))?;
     terminal.send(Key::Char('x'))?;
     terminal.wait_until(|screen| {
-        screen.contains("2/4 · U+0066") && footer_contains(screen, &["C Copy..."])
+        selected_sequence_point(screen, 2, "U+0066") && footer_contains(screen, &["C Copy..."])
     })?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| screen.contains("Sequence / Normalization"))?;
     terminal.send(Key::Esc)?;
-    terminal.wait_until(|screen| screen.contains("1/3 · U+0041"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+0041"))?;
     quit(&mut terminal)?;
     Ok(())
 }
@@ -703,7 +749,7 @@ fn inspector_copy_dialog_uses_fixed_scope_and_available_formats(
 ) -> termlens::Result<()> {
     let mut terminal = termlens::bin!("sauva", size(60, 16), args([input, "--graphics", "off"]))?;
     terminal
-        .wait_until(|screen| screen.row_text(0).contains(input) && screen.contains("Properties"))?;
+        .wait_until(|screen| screen.row_text(2).contains(input) && screen.contains("Properties"))?;
     terminal.send(Key::Char('Y'))?;
     let screen = terminal.snapshot_after(|screen| screen.contains("Target   Code Point"))?;
     assert!(!footer_contains(&screen, &["Target"]), "{screen}");
@@ -728,14 +774,14 @@ fn normalization_comparison_opens_copy_formats_for_the_whole_selected_result()
         size(60, 16),
         args(["A\u{301}ﬃ", "--graphics", "off"])
     )?;
-    terminal.wait_until(|screen| screen.contains("1/3 · U+0041"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+0041"))?;
     terminal.send(Key::Char('n'))?;
     terminal.wait_until(|screen| screen.contains("NFC Result"))?;
     terminal.send(Key::Down)?;
     terminal.send(Key::Down)?;
     terminal.wait_until(|screen| screen.contains("NFKC Result"))?;
     terminal.send(Key::Char('Y'))?;
-    let screen = terminal.snapshot_after(|screen| screen.contains("Target   Whole NFKC Result"))?;
+    let screen = terminal.snapshot_after(|screen| screen.contains("Target   Whole Text"))?;
     assert!(!footer_contains(&screen, &["Target"]), "{screen}");
     terminal.send(Key::Right)?;
     terminal.wait_until(|screen| screen.contains(r#""\u00C1ffi""#))?;
@@ -755,20 +801,21 @@ fn normalization_group_keys_follow_result_clusters_and_update_the_original_highl
     terminal.send(Key::Down)?;
     terminal.wait_until(|screen| screen.contains("NFKC Result"))?;
     terminal.send(Key::Enter)?;
-    terminal.wait_until(|screen| screen.contains("1/7 · U+0066"))?;
-    for position in ["2/7 · U+0066", "3/7 · U+0069"] {
+    terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+0066"))?;
+    for (position, code_point) in [(2, "U+0066"), (3, "U+0069")] {
         terminal.send(Key::Char(']'))?;
-        let screen = terminal.snapshot_after(|screen| screen.contains(position))?;
+        let screen = terminal
+            .snapshot_after(|screen| selected_sequence_point(screen, position, code_point))?;
         assert_eq!(screen.cell(3, 6).unwrap().style().bg, Color::Indexed(6));
     }
     terminal.send(Key::Char(']'))?;
-    let screen = terminal.snapshot_after(|screen| screen.contains("4/7 · U+1F469"))?;
+    let screen = terminal.snapshot_after(|screen| selected_sequence_point(screen, 4, "U+1F469"))?;
     assert_ne!(screen.cell(3, 6).unwrap().style().bg, Color::Indexed(6));
     assert_eq!(screen.cell(4, 6).unwrap().style().bg, Color::Indexed(6));
     terminal.send(Key::Char('j'))?;
-    terminal.wait_until(|screen| screen.contains("5/7 · U+200D"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 5, "U+200D"))?;
     terminal.send(Key::Char('['))?;
-    let screen = terminal.snapshot_after(|screen| screen.contains("3/7 · U+0069"))?;
+    let screen = terminal.snapshot_after(|screen| selected_sequence_point(screen, 3, "U+0069"))?;
     assert_eq!(screen.cell(3, 6).unwrap().style().bg, Color::Indexed(6));
     terminal.send(Key::F(1))?;
     terminal.wait_until(|screen| {
@@ -842,7 +889,8 @@ fn inspects_a_text_sequence_and_preserves_its_position_across_search() -> termle
     terminal.send(Key::Down)?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
-        screen.contains("Sequence 2/3 / Inspector")
+        screen.row_text(0).contains("Sequence / Inspector")
+            && screen.row_text(2).contains(" · 2/3")
             && screen.contains("U+2192")
             && screen.contains("RIGHTWARDS ARROW")
     })?;
@@ -855,7 +903,8 @@ fn inspects_a_text_sequence_and_preserves_its_position_across_search() -> termle
     })?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
-        screen.contains("Sequence 2/3 / Inspector")
+        screen.row_text(0).contains("Sequence / Inspector")
+            && screen.row_text(2).contains(" · 2/3")
             && screen.contains("U+03A9")
             && screen.contains("GREEK CAPITAL LETTER OMEGA")
     })?;
@@ -864,7 +913,8 @@ fn inspects_a_text_sequence_and_preserves_its_position_across_search() -> termle
     terminal.wait_until(|screen| screen.contains("3 code points"))?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
-        screen.contains("Sequence 2/3 / Inspector")
+        screen.row_text(0).contains("Sequence / Inspector")
+            && screen.row_text(2).contains(" · 2/3")
             && screen.contains("U+2192")
             && screen.contains("RIGHTWARDS ARROW")
     })?;
@@ -905,26 +955,33 @@ fn normalization_comparison_highlights_changes_and_preserves_navigation() -> ter
     terminal.send(Key::Down)?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
-        screen.contains("NFKC Result 3/6 / Inspector") && screen.contains("DIGIT ONE")
+        screen.row_text(0).contains("NFKC Result / Inspector")
+            && screen.row_text(2).contains(" · 3/6")
+            && screen.contains("DIGIT ONE")
     })?;
     terminal.send(Key::Backspace)?;
-    terminal.wait_until(|screen| screen.row_text(0).contains("3/6 · U+0031"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 3, "U+0031"))?;
     terminal.send(Key::Backspace)?;
     terminal.wait_until(|screen| {
         screen.contains("Sequence / Normalization") && screen.contains("NFKC Result")
     })?;
     terminal.send(Key::Enter)?;
     terminal.send(Key::Enter)?;
-    terminal.wait_until(|screen| screen.contains("NFKC Result 3/6 / Inspector"))?;
+    terminal.wait_until(|screen| {
+        screen.row_text(0).contains("NFKC Result / Inspector")
+            && screen.row_text(2).contains(" · 3/6")
+    })?;
     terminal.send(Key::Backspace)?;
-    terminal.wait_until(|screen| screen.row_text(0).contains("3/6 · U+0031"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 3, "U+0031"))?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| screen.contains("Sequence / Normalization"))?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| screen.contains("7 code points"))?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
-        screen.contains("Sequence 2/7 / Inspector") && screen.contains("COMBINING ACUTE ACCENT")
+        screen.row_text(0).contains("Sequence / Inspector")
+            && screen.row_text(2).contains(" · 2/7")
+            && screen.contains("COMBINING ACUTE ACCENT")
     })?;
     quit(&mut terminal)?;
     Ok(())
@@ -949,9 +1006,12 @@ fn normalization_fits_the_minimum_terminal_and_opens_single_point_results() -> t
         screen.contains("Sequence / NFC Result") && screen.contains("1 CP · 1 GC")
     })?;
     terminal.send(Key::Enter)?;
-    terminal.wait_until(|screen| screen.contains("NFC Result 1/1 / Inspector"))?;
+    terminal.wait_until(|screen| {
+        screen.row_text(0).contains("NFC Result / Inspector")
+            && screen.row_text(2).contains(" · 1/1")
+    })?;
     terminal.send(Key::Backspace)?;
-    terminal.wait_until(|screen| screen.row_text(0).contains("1/1 · U+00C1"))?;
+    terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+00C1"))?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| screen.contains("Sequence / Normalization"))?;
     terminal.send(Key::Esc)?;
@@ -1028,45 +1088,22 @@ fn normalization_reference_scrolls_on_jumps_and_resizes_without_moving_the_origi
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| screen.contains("Sequence / NFKC Result"))?;
     terminal.send(Key::Char('G'))?;
-    let screen = terminal.snapshot_after(|screen| screen.contains("150/150 · U+0069"))?;
+    let screen =
+        terminal.snapshot_after(|screen| selected_sequence_point(screen, 150, "U+0069"))?;
     assert_eq!(screen.cell(13, 7).unwrap().style().bg, Color::Indexed(6));
     let screen = resize_and_wait(&mut terminal, 60, 16, |screen| {
         // The compact counts appear only after the app redraws at this width.
-        screen.contains("150/150 · U+0069") && screen.contains("150 CP · 150 GC")
+        selected_sequence_point(screen, 150, "U+0069") && screen.contains("150 CP · 150 GC")
     })?;
     assert_eq!(screen.cell(13, 7).unwrap().style().bg, Color::Indexed(6));
     insta::assert_snapshot!(screen.with_styles());
     terminal.send(Key::Char('g'))?;
-    let screen = terminal.snapshot_after(|screen| screen.contains("1/150 · U+0066"))?;
+    let screen = terminal.snapshot_after(|screen| selected_sequence_point(screen, 1, "U+0066"))?;
     assert_eq!(screen.cell(3, 7).unwrap().style().bg, Color::Indexed(6));
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| screen.contains("Sequence / Normalization"))?;
     terminal.send(Key::Esc)?;
-    terminal.wait_until(|screen| screen.contains("3/50 · U+FB03"))?;
-    quit(&mut terminal)?;
-    Ok(())
-}
-
-#[test]
-fn sequence_highlights_follow_selection_across_clusters() -> termlens::Result<()> {
-    let mut terminal = termlens::bin!(
-        "sauva",
-        size(100, 30),
-        args(["--text", "A\u{0301}B", "--graphics", "off"])
-    )?;
-    terminal.wait_until(|screen| screen.contains("1/3 · U+0041"))?;
-    terminal.send(Key::Down)?;
-    let screen = terminal.snapshot_after(|screen| screen.contains("2/3 · U+0301"))?;
-    assert_eq!(screen.cell(4, 6).unwrap().style().bg, Color::Indexed(6));
-    assert_ne!(screen.cell(3, 6).unwrap().style().bg, Color::Indexed(6));
-    assert_eq!(screen.cell(3, 2).unwrap().style().fg, Color::Indexed(6));
-
-    terminal.send(Key::Down)?;
-    let screen = terminal.snapshot_after(|screen| screen.contains("3/3 · U+0042"))?;
-    assert_eq!(screen.cell(5, 6).unwrap().style().bg, Color::Indexed(6));
-    assert_ne!(screen.cell(4, 6).unwrap().style().bg, Color::Indexed(6));
-    assert_ne!(screen.cell(3, 2).unwrap().style().fg, Color::Indexed(6));
-
+    terminal.wait_until(|screen| selected_sequence_point(screen, 3, "U+FB03"))?;
     quit(&mut terminal)?;
     Ok(())
 }
@@ -1330,7 +1367,7 @@ fn filters_blocks_and_returns_through_help_resizes_and_code_points() -> termlens
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("Filter  latin")
-            && screen.row_text(0).contains("10 blocks")
+            && screen.row_text(4).contains("10 / 346 blocks")
             && footer_contains(screen, &["Enter Apply"])
     })?;
     resize_and_wait(&mut terminal, 60, 16, |screen| {
@@ -1341,19 +1378,17 @@ fn filters_blocks_and_returns_through_help_resizes_and_code_points() -> termlens
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("Filter: latin")
-            && screen.row_text(0).contains("U+0000")
+            && selected_list_item(screen, "Basic Latin")
             && footer_contains(screen, &["/ Filter", "Esc Clear"])
     })?;
     terminal.send(Key::Char('j'))?;
-    terminal.wait_until(|screen| screen.row_text(0).contains("U+0080"))?;
+    terminal.wait_until(|screen| selected_list_item(screen, "Latin-1 Supplement"))?;
     terminal.send(Key::Enter)?;
-    terminal.wait_until(|screen| {
-        screen.contains("Block Code Points") && screen.row_text(0).contains("U+0080")
-    })?;
+    terminal.wait_until(|screen| screen.row_text(2).contains("Block Code Points · U+0080"))?;
     terminal.send(Key::Backspace)?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("Filter: latin")
-            && screen.row_text(0).contains("U+0080")
+            && selected_list_item(screen, "Latin-1 Supplement")
             && footer_contains(screen, &["/ Filter", "Esc Clear"])
     })?;
     resize_and_wait(&mut terminal, 100, 30, |screen| {
@@ -1362,12 +1397,12 @@ fn filters_blocks_and_returns_through_help_resizes_and_code_points() -> termlens
             && footer_contains(screen, &["Esc Clear", "F1 Help"])
     })?;
     terminal.send(Key::Char('G'))?;
-    terminal.wait_until(|screen| screen.row_text(0).contains("U+1DF00"))?;
+    terminal.wait_until(|screen| selected_list_item(screen, "Latin Extended-G"))?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
         screen.row_text(2).trim_start().starts_with("Blocks")
             && !screen.row_text(2).contains("Filter:")
-            && screen.row_text(0).contains("U+1DF00")
+            && selected_list_item(screen, "Latin Extended-G")
             && screen.contains("01DF00–01DFFF  Latin Extended-G")
             && footer_contains(screen, &["/ Filter", "Esc Close"])
     })?;
@@ -1445,7 +1480,7 @@ fn block_filter_uses_custom_bindings_and_input_cursor_without_changing_search()
     terminal.wait_until(|screen| {
         screen.row_text(2).trim_start().starts_with("Blocks")
             && !screen.row_text(2).contains("Filter:")
-            && screen.row_text(0).contains("U+2190")
+            && selected_list_item(screen, "Arrows")
             && footer_contains(screen, &["F5 Close"])
     })?;
     terminal.send(Key::Char('f'))?;

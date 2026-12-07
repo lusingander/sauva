@@ -2,14 +2,14 @@
 source: src/ui/render.rs
 expression: text
 ---
- sauva / Sequence                              2/6 · U+0301
+ sauva / Sequence
 
  Code Points                   6 code points · 3 graphemes
 
-  ┌ Copy ────────────────────────────────────────────────┐
+  ┌ Copy ───────────────────────────────────────── Input ┐
   │ Target   Code Point                          U+0301  │
   │          Grapheme Cluster                      2 CP  │
-  │          Whole Input                           6 CP  │
+  │          Whole Text                            6 CP  │
   │                                                      │
   │ Format   < Text >                                    │
   │                                                      │

@@ -2,9 +2,9 @@
 source: src/ui/render.rs
 expression: "render_to_text(&state, MINIMUM_SIZE.0, MINIMUM_SIZE.1 + 1)"
 ---
- sauva / Inspector                                 U+10FFFF
+ sauva / Inspector
 
- Properties                                       Relevant
+ Properties · U+10FFFF                            Relevant
  Identity                                                 ┃
   Character                  <NONCHARACTER>               ┃
   Code Point                 U+10FFFF                     ┃

@@ -30,11 +30,17 @@ pub fn render(
 ) {
     let layout = layout::bookmarks(area);
     let bookmarks = state.bookmarks();
+    let count = bookmarks.entries().len();
+    let summary = format!(
+        "{count} {} · {}",
+        if count == 1 { "bookmark" } else { "bookmarks" },
+        bookmarks.sort().label()
+    );
     let content = workspace::render_primary_heading(
         frame,
         layout.list,
         "Bookmarks",
-        Some(bookmarks.sort().label()),
+        Some(&summary),
         color_theme,
     );
     let visible = bookmarks.visible_range();

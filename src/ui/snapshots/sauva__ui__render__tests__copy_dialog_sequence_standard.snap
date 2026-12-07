@@ -2,7 +2,7 @@
 source: src/ui/render.rs
 expression: "render_to_text(&state, 100, 30)"
 ---
- sauva / Sequence                                                                      2/6 · U+0301
+ sauva / Sequence
 
  Code Points                   6 code points · 3 graphemes  │ Selection
   1 ┌  1  U+0041    A — LATIN CAPITAL LETTER A              │  Character        ◌́
@@ -13,10 +13,10 @@ expression: "render_to_text(&state, 100, 30)"
     └  6  U+1F4BB   💻  — PERSONAL COMPUTER                  │  Block
                                                             │    Combining Diacritical Marks
 
-                  ┌ Copy ────────────────────────────────────────────────────────┐ rk
+                  ┌ Copy ───────────────────────────────────────────────── Input ┐ rk
                   │ Target   Code Point                                  U+0301  │ ────────────────
                   │          Grapheme Cluster                              2 CP  │
-                  │          Whole Input                                   6 CP  │
+                  │          Whole Text                                    6 CP  │
                   │                                                              │
                   │ Format   < Text >                                            │
                   │                                                              │

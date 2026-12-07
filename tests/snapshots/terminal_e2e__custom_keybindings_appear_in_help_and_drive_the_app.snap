@@ -3,7 +3,7 @@ source: tests/terminal_e2e.rs
 expression: help.with_styles()
 ---
 size: 100x30  cursor: hidden
- ▒▒▒▒▒ / Help                                                                             Inspector
+ ▒▒▒▒▒ / Help
 
  About
   ▒▒▒▒▒ - ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒
@@ -35,7 +35,7 @@ size: 100x30  cursor: hidden
  k/j Move  C-u/C-d Page  g/G Ends  Esc Close  C-c Quit                                     F2 Close
 
 styles:
-0: 0-5 fg=6 bold; 90-99 fg=8
+0: 0-5 fg=6 bold
 2: 1-97 fg=4 bold
 7: 2-37 fg=4
 9: 1-97 fg=4 bold

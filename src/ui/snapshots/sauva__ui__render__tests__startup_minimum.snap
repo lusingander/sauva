@@ -2,9 +2,9 @@
 source: src/ui/render.rs
 expression: "render_to_text(&state, width, height)"
 ---
- sauva / Inspector                                   U+0041
+ sauva / Inspector
 
- Properties                                       Relevant
+ Properties · U+0041                              Relevant
  Identity                                                 ┃
   Character                  A                            ┃
   Code Point                 U+0041                       ┃

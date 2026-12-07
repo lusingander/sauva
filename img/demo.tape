@@ -12,6 +12,7 @@ Set Theme "nord"
 Hide
 
 Env SAUVA_CONFIG_FILE "./img/config.toml"
+Env NO_COLOR ""
 Type "cargo run --release -- --graphics iterm2"
 Enter
 Sleep 2s

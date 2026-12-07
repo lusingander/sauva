@@ -67,36 +67,11 @@ fn render_header(frame: &mut Frame, area: Rect, state: &AppState, color_theme: &
     } else {
         header_location(state, context)
     };
-    let status = if state.help().is_open() {
-        help::context_label(context).to_owned()
-    } else {
-        state.property().map_or_else(
-            || header_status(state),
-            |property| property.field().label().to_owned(),
-        )
-    };
-    let status_width = (Line::from(status.as_str()).width() + 1) as u16;
-    let left = Rect::new(
-        area.x,
-        area.y,
-        area.width.saturating_sub(status_width + 1),
-        area.height,
-    );
-    let location = compact_location(&location, usize::from(left.width.saturating_sub(9)));
-
     frame.render_widget(
         Paragraph::new(Line::from(vec![
             Span::styled(" sauva", color_theme.accent_style()),
             Span::styled(format!(" / {location}"), color_theme.base_style()),
         ])),
-        left,
-    );
-    frame.render_widget(
-        Paragraph::new(Line::styled(
-            format!("{status} "),
-            Style::new().fg(color_theme.muted),
-        ))
-        .alignment(Alignment::Right),
         area,
     );
 }
@@ -109,9 +84,9 @@ fn header_location(state: &AppState, context: Context) -> String {
         Context::Inspector if state.inspecting_bookmark() => "Bookmarks / Inspector".to_owned(),
         Context::Inspector => state.sequence().map_or_else(
             || "Inspector".to_owned(),
-            |sequence| {
+            |_| {
                 format!(
-                    "{} {}/{} / Inspector",
+                    "{} / Inspector",
                     if state.showing_normalization_result() {
                         format!(
                             "Sequence / {} Result",
@@ -119,9 +94,7 @@ fn header_location(state: &AppState, context: Context) -> String {
                         )
                     } else {
                         "Sequence".to_owned()
-                    },
-                    sequence.selected_index() + 1,
-                    sequence.code_points().len()
+                    }
                 )
             },
         ),
@@ -136,97 +109,6 @@ fn header_location(state: &AppState, context: Context) -> String {
         Context::Normalization => "Sequence / Normalization".to_owned(),
         Context::CopyDialog => header_location(state, view_context_for_state(state)),
         _ => help::context_label(context).to_owned(),
-    }
-}
-
-/// Keep the current screen visible without letting a long breadcrumb overlap
-/// the right-aligned status. Drop parent segments before shortening the leaf.
-fn compact_location(location: &str, width: usize) -> String {
-    if Line::from(location).width() <= width {
-        return location.to_owned();
-    }
-    let mut leaf = location;
-    while let Some((_, rest)) = leaf.split_once(" / ") {
-        leaf = rest;
-        let shortened = format!("… / {leaf}");
-        if Line::from(shortened.as_str()).width() <= width {
-            return shortened;
-        }
-    }
-    let mut suffix = String::new();
-    for character in leaf.chars().rev() {
-        let candidate = format!("{character}{suffix}");
-        if Line::from(candidate.as_str()).width() + 1 > width {
-            break;
-        }
-        suffix = candidate;
-    }
-    if width == 0 {
-        String::new()
-    } else {
-        format!("…{suffix}")
-    }
-}
-
-fn header_status(state: &AppState) -> String {
-    match state.view() {
-        View::Inspector => format!(
-            "{}{}",
-            state.selected(),
-            if state.bookmarks().contains(state.selected()) {
-                "  * Bookmarked"
-            } else {
-                ""
-            }
-        ),
-        View::Bookmarks => {
-            let count = state.bookmarks().entries().len();
-            let label = format!(
-                "{count} {}",
-                if count == 1 { "bookmark" } else { "bookmarks" }
-            );
-            state.bookmarks().selected().map_or(label.clone(), |entry| {
-                format!("{label} · {}", entry.code_point())
-            })
-        }
-        View::Normalization => state.normalization().unwrap().form().label().to_owned(),
-        View::Browser => state.browse().map_or_else(String::new, |browse| {
-            if browse.level() == crate::browser::BrowseLevel::Block
-                && (browse.is_editing_block_filter() || browse.selected_block().is_none())
-            {
-                let count = browse.block_count();
-                format!("{count} {}", if count == 1 { "block" } else { "blocks" })
-            } else {
-                browse.cursor().to_string()
-            }
-        }),
-        View::Search => {
-            let search = state
-                .search()
-                .expect("the search view always has search state");
-            let count = search.outcome().results().len();
-            search.selected_result().map_or_else(
-                || crate::ui::search::result_count_label(count),
-                |result| {
-                    format!(
-                        "{} · {}",
-                        crate::ui::search::result_count_label(count),
-                        result.code_point()
-                    )
-                },
-            )
-        }
-        View::Sequence => {
-            let sequence = state
-                .sequence()
-                .expect("the sequence view always has sequence state");
-            format!(
-                "{}/{} · {}",
-                sequence.selected_index() + 1,
-                sequence.code_points().len(),
-                sequence.selected()
-            )
-        }
     }
 }
 
@@ -407,10 +289,17 @@ mod tests {
             assert!(
                 editing_text
                     .lines()
+                    .nth(4)
+                    .unwrap()
+                    .split('│')
                     .next()
                     .unwrap()
                     .trim_end()
-                    .ends_with(&format!("{} blocks", state.browse().unwrap().block_count()))
+                    .ends_with(&format!(
+                        "{} / {} blocks",
+                        state.browse().unwrap().block_count(),
+                        crate::unicode::UnicodeDatabase::blocks().len()
+                    ))
             );
             if width >= 100 {
                 assert!(editing_text.contains("No block selected"));
@@ -421,13 +310,6 @@ mod tests {
             let applied = render_to_buffer(&state, width, height, &theme);
             assert_eq!(applied[(3, 3)].bg, theme.selection.bg);
             let text = render_to_text(&state, width, height);
-            assert!(
-                text.lines()
-                    .next()
-                    .unwrap()
-                    .trim_end()
-                    .ends_with(&state.browse().unwrap().cursor().to_string())
-            );
             let heading = text
                 .lines()
                 .nth(2)
@@ -438,7 +320,7 @@ mod tests {
                 .trim();
             assert!(heading.starts_with("Blocks  "));
             assert!(heading.ends_with(&format!(
-                "Filter: latin · {} / {}",
+                "Filter: latin · {} / {} blocks",
                 state.browse().unwrap().block_count(),
                 crate::unicode::UnicodeDatabase::blocks().len()
             )));
@@ -468,7 +350,7 @@ mod tests {
                 assert!(list_heading.starts_with("Blocks  "));
                 assert!(list_heading.contains("Filter: "));
                 assert!(list_heading.ends_with(&format!(
-                    "0 / {}",
+                    "0 / {} blocks",
                     crate::unicode::UnicodeDatabase::blocks().len()
                 )));
                 assert!(list_heading.contains("… · "));
@@ -556,7 +438,7 @@ mod tests {
         true,
         "property_page_reference_minimum"
     )]
-    fn property_page_uses_the_shared_header_and_scrolls_the_whole_document(
+    fn property_page_keeps_its_subject_visible_while_scrolling(
         #[case] value: u32,
         #[case] field_id: crate::inspector::InspectorFieldId,
         #[case] width: u16,
@@ -585,20 +467,15 @@ mod tests {
         let buffer = render_to_buffer(&state, width, height, &theme);
         let text = buffer_to_text(&buffer);
         let label = state.property().unwrap().field().label();
-        assert!(
-            text.lines()
-                .next()
-                .unwrap()
-                .starts_with(" sauva / Property")
-        );
-        assert!(text.lines().next().unwrap().ends_with(label));
-        let label_x = width as usize - label.len() - 1;
-        assert_eq!(buffer.cell((label_x as u16, 0)).unwrap().fg, theme.muted);
+        assert_eq!(text.lines().next().unwrap(), " sauva / Property");
+        let heading = text.lines().nth(2).unwrap();
+        assert!(heading.contains(&format!("{label} · {}", state.selected())));
+        assert_eq!(buffer.cell((1, 2)).unwrap().fg, theme.heading);
         if at_end {
             assert!(!text.contains("Current value"));
             assert!(text.contains("Reference\n"));
         } else {
-            assert!(text.contains(&format!("Current value · {}", state.selected())));
+            assert!(text.contains("Current value"));
         }
         assert!(!text.contains("lines"));
         insta::assert_snapshot!(snapshot, text);
@@ -658,7 +535,7 @@ mod tests {
     }
 
     #[test]
-    fn bookmarking_changes_the_inspector_header_without_moving_its_properties() {
+    fn bookmarking_changes_the_fixed_inspector_heading_without_moving_its_properties() {
         let mut state = AppState::default();
         let before = render_to_text(&state, 60, 16);
         state.set_bookmarks(vec![crate::bookmarks::Bookmark::new(
@@ -669,13 +546,13 @@ mod tests {
         assert!(
             after
                 .lines()
-                .next()
+                .nth(2)
                 .unwrap()
-                .contains("U+0041  * Bookmarked")
+                .contains("U+0041 · * Bookmarked")
         );
         assert_eq!(
-            before.lines().skip(1).collect::<Vec<_>>(),
-            after.lines().skip(1).collect::<Vec<_>>()
+            before.lines().skip(3).collect::<Vec<_>>(),
+            after.lines().skip(3).collect::<Vec<_>>()
         );
         update(&mut state, Action::OpenBookmarks);
         state.set_bookmarks(Vec::new());
@@ -689,6 +566,27 @@ mod tests {
             )
             .is_none()
         );
+    }
+
+    #[test]
+    fn long_inspector_subject_keeps_its_position_bookmark_and_mode_visible() {
+        let mut state = AppState::with_sequence("\u{10ffff}".repeat(10_000));
+        update(
+            &mut state,
+            Action::MoveSequence(crate::sequence::SequenceMove::Last),
+        );
+        update(&mut state, Action::InspectSequenceCodePoint);
+        state.set_bookmarks(vec![crate::bookmarks::Bookmark::new(
+            state.selected(),
+            jiff::Timestamp::UNIX_EPOCH,
+        )]);
+        for (width, height) in [MINIMUM_SIZE, STANDARD_SIZE, WIDE_SIZE] {
+            let text = render_after_inspector_move(&state, width, height, InspectorMove::Last);
+            let heading = text.lines().nth(2).unwrap();
+            for label in ["U+10FFFF", "10000/10000", "* Bookmarked", "Relevant"] {
+                assert!(heading.contains(label), "{heading}");
+            }
+        }
     }
 
     #[test]
@@ -755,7 +653,6 @@ mod tests {
             Action::MoveCopyDialog(crate::copy_dialog::CopyMove::Last),
         );
         let text = render_to_text(&state, 60, 16);
-        assert!(text.contains("Whole NFKC Result"));
         insta::assert_snapshot!(text);
     }
 
@@ -859,7 +756,6 @@ mod tests {
             );
         }
         let text = render_to_text(&state, 60, 16);
-        assert!(text.contains("Target   Whole NFKC Result"));
         assert!(text.contains(r#""\u{C1}ffi""#));
         assert!(!text.lines().last().unwrap().contains("Target"));
         insta::assert_snapshot!(text);
@@ -886,24 +782,18 @@ mod tests {
         update(&mut state, Action::OpenNormalization);
         update(&mut state, Action::InspectNormalizationResult);
         update(&mut state, Action::InspectSequenceCodePoint);
-        let header = render_to_text(&state, 60, 16)
-            .lines()
-            .next()
-            .unwrap()
-            .to_owned();
+        let text = render_to_text(&state, 60, 16);
+        let header = text.lines().next().unwrap().to_owned();
         assert!(
-            header.contains("sauva / Sequence / NFC Result 1/1 / Inspector"),
+            header.contains("sauva / Sequence / NFC Result / Inspector"),
             "{header}"
         );
-        assert!(header.ends_with("U+00C1"), "{header}");
-    }
-
-    #[test]
-    fn long_breadcrumbs_keep_the_leaf_and_fit_the_available_width() {
-        let location = "Sequence / NFC Result 100000/100000 / Inspector";
-        assert_eq!(compact_location(location, 30), "… / Inspector");
-        assert_eq!(compact_location("NFC Result", 7), "…Result");
-        assert_eq!(compact_location(location, 0), "");
+        assert!(
+            text.lines()
+                .nth(2)
+                .unwrap()
+                .contains("Properties · U+00C1 · 1/1")
+        );
     }
 
     #[test]
@@ -912,7 +802,7 @@ mod tests {
         update(&mut state, Action::OpenNormalization);
         update(&mut state, Action::ToggleHelp);
         let text = render_to_text(&state, 100, 30);
-        assert!(text.lines().next().unwrap().ends_with("Normalization"));
+        assert_eq!(text.lines().next().unwrap(), " sauva / Help");
         assert!(text.contains("Keybindings · Normalization"));
         assert!(!text.contains("Sequence / Normalization"));
     }

@@ -2,9 +2,9 @@
 source: src/ui/render.rs
 expression: "render_to_text(&state, width, height)"
 ---
- sauva / Inspector                                                                         U+10FFFF
+ sauva / Inspector
 
- Properties                                       Relevant  │ Glyph
+ Properties · U+10FFFF                            Relevant  │ Glyph
  Identity                                                   ┃  Font     —
   Character                  <NONCHARACTER>                 ┃  Version  —
   Code Point                 U+10FFFF                       ┃

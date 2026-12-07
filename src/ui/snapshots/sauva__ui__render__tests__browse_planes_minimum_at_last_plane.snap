@@ -2,7 +2,7 @@
 source: src/ui/render.rs
 expression: "render_to_text(&state, width, height)"
 ---
- sauva / Browse / Planes                           U+10FFFF
+ sauva / Browse / Planes
 
  Planes
    Plane  6  Reserved

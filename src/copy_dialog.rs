@@ -56,16 +56,6 @@ impl<'a> CopySource<'a> {
         }
     }
 
-    pub fn context_label(self) -> Option<String> {
-        match self {
-            Self::Inspector(point) => Some(point.to_string()),
-            Self::Sequence {
-                form: Some(form), ..
-            } => Some(form.label().to_owned()),
-            Self::Sequence { form: None, .. } | Self::Normalization { .. } => None,
-        }
-    }
-
     pub fn origin_label(self) -> String {
         match self {
             Self::Inspector(point) => point.to_string(),
@@ -76,14 +66,6 @@ impl<'a> CopySource<'a> {
             | Self::Normalization { form, .. } => {
                 format!("{} Result", form.label())
             }
-        }
-    }
-
-    pub fn target_label(self, target: CopyTarget) -> String {
-        if target == CopyTarget::WholeText {
-            format!("Whole {}", self.origin_label())
-        } else {
-            target.label().to_owned()
         }
     }
 

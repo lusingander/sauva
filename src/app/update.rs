@@ -504,7 +504,7 @@ fn update_copy_dialog(state: &mut AppState, action: Action) {
                 label: target.label(),
                 success_message: format!(
                     "Copied {} as {} ({})",
-                    source.target_label(target),
+                    target.label(),
                     format.label(),
                     source.origin_label(),
                 ),
