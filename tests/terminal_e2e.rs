@@ -80,7 +80,7 @@ fn property_page_keeps_reading_position_and_restores_the_source_inspector() -> t
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
         screen.row_text(0).contains("Inspector")
-            && screen.row_text(0).contains("U+00E9")
+            && screen.row_text(2).contains("U+00E9")
             && screen.row_text(2).contains("All")
             && selected_property(screen, "General Category")
     })?;
@@ -121,7 +121,7 @@ fn property_page_opens_new_and_unavailable_fields_with_custom_bindings(
         env("SAUVA_CONFIG_FILE", &config),
         args([code_point, "--graphics", "off"])
     )?;
-    terminal.wait_until(|screen| screen.row_text(0).contains(code_point))?;
+    terminal.wait_until(|screen| screen.row_text(2).contains(code_point))?;
     terminal.send(Key::Char('a'))?;
     for _ in 0..index {
         terminal.send(Key::Char('j'))?;
@@ -142,7 +142,7 @@ fn property_page_opens_new_and_unavailable_fields_with_custom_bindings(
     terminal.send(Key::Char('n'))?;
     terminal.send(Key::Backspace)?;
     terminal.wait_until(|screen| {
-        screen.row_text(0).contains("Inspector") && screen.row_text(0).contains(code_point)
+        screen.row_text(0).contains("Inspector") && screen.row_text(2).contains(code_point)
     })?;
     quit(&mut terminal)?;
     Ok(())
@@ -184,7 +184,7 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
     terminal.wait_until(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
     terminal.send(Key::Char('m'))?;
     terminal.wait_until(|screen| {
-        screen.row_text(0).contains("U+0041  * Bookmarked")
+        screen.row_text(2).contains("U+0041 · * Bookmarked")
             && footer_contains(screen, &["Bookmarked U+0041"])
     })?;
     terminal.send(Key::Char('M'))?;
@@ -226,7 +226,7 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
         screen.row_text(0).contains("Inspector")
-            && screen.row_text(0).contains("U+0041  * Bookmarked")
+            && screen.row_text(2).contains("U+0041 · * Bookmarked")
             && !footer_contains(screen, &["Esc Close"])
     })?;
     terminal.send(Key::Char('M'))?;
@@ -241,7 +241,7 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
     quit(&mut terminal)?;
 
     let mut restored = launch()?;
-    restored.wait_until(|screen| screen.row_text(0).contains("U+0041  * Bookmarked"))?;
+    restored.wait_until(|screen| screen.row_text(2).contains("U+0041 · * Bookmarked"))?;
     restored.send(Key::Char('M'))?;
     restored.wait_until(|screen| {
         screen.row_text(0).contains("1 bookmark · U+0041")
@@ -255,7 +255,7 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
     restored.wait_until(|screen| screen.row_text(0).contains("0 bookmarks"))?;
     restored.send(Key::Esc)?;
     restored.wait_until(|screen| {
-        screen.contains("Identity") && !screen.row_text(0).contains("Bookmarked")
+        screen.contains("Identity") && !screen.row_text(2).contains("Bookmarked")
     })?;
     quit(&mut restored)?;
     let file: toml::Value =
@@ -356,7 +356,7 @@ fn invalid_bookmark_files_report_save_failure_without_changing_registration() ->
     terminal.send(Key::Char('m'))?;
     let screen =
         terminal.snapshot_after(|screen| footer_contains(screen, &["Failed to save bookmarks"]))?;
-    assert!(!screen.row_text(0).contains("* Bookmarked"), "{screen}");
+    assert!(!screen.row_text(2).contains("* Bookmarked"), "{screen}");
     assert!(screen.contains("LATIN CAPITAL LETTER A"), "{screen}");
     assert_eq!(fs::read_to_string(&bookmarks)?, invalid);
     quit(&mut terminal)?;
@@ -446,19 +446,19 @@ fn inspector_follows_the_selected_property_across_code_point_changes() -> termle
         size(100, 30),
         args(["U+0030", "--graphics", "off"])
     )?;
-    terminal.wait_until(|screen| screen.row_text(0).contains("U+0030"))?;
+    terminal.wait_until(|screen| screen.row_text(2).contains("U+0030"))?;
     terminal.send(Key::Char(']'))?;
     terminal.send(Key::Char(']'))?;
     terminal.send(Key::Char('j'))?;
     terminal.wait_until(|screen| selected_property(screen, "Numeric Value"))?;
     terminal.send(Key::Char('l'))?;
     terminal.wait_until(|screen| {
-        screen.row_text(0).contains("U+0031") && selected_property(screen, "Numeric Value")
+        screen.row_text(2).contains("U+0031") && selected_property(screen, "Numeric Value")
     })?;
     terminal.send(Key::Char('h'))?;
     terminal.send(Key::Char('h'))?;
     terminal.wait_until(|screen| {
-        screen.row_text(0).contains("U+002F") && selected_property(screen, "UTF-8")
+        screen.row_text(2).contains("U+002F") && selected_property(screen, "UTF-8")
     })?;
     quit(&mut terminal)?;
     Ok(())
@@ -478,7 +478,7 @@ fn inspector_property_modes_show_optional_fields_and_preserve_the_selected_prope
         args(["U+00C5", "--graphics", "off"])
     )?;
     terminal.wait_until(|screen| {
-        screen.row_text(0).contains("U+00C5") && screen.row_text(2).contains("Relevant")
+        screen.row_text(2).contains("U+00C5") && screen.row_text(2).contains("Relevant")
     })?;
 
     terminal.send(Key::Char('a'))?;
@@ -561,7 +561,9 @@ fn sequence_group_keys_skip_cluster_members_and_preserve_selection_across_inspec
     terminal.send(Key::Char(']'))?;
     terminal.wait_until(|screen| screen.contains("3/6 · U+1F469"))?;
     terminal.send(Key::Enter)?;
-    terminal.wait_until(|screen| screen.contains("Sequence 3/6 / Inspector"))?;
+    terminal.wait_until(|screen| {
+        screen.row_text(0).contains("Sequence / Inspector") && screen.row_text(2).contains(" · 3/6")
+    })?;
     terminal.send(Key::Backspace)?;
     terminal.wait_until(|screen| screen.contains("3/6 · U+1F469"))?;
     terminal.send(Key::Char(']'))?;
@@ -703,7 +705,7 @@ fn inspector_copy_dialog_uses_fixed_scope_and_available_formats(
 ) -> termlens::Result<()> {
     let mut terminal = termlens::bin!("sauva", size(60, 16), args([input, "--graphics", "off"]))?;
     terminal
-        .wait_until(|screen| screen.row_text(0).contains(input) && screen.contains("Properties"))?;
+        .wait_until(|screen| screen.row_text(2).contains(input) && screen.contains("Properties"))?;
     terminal.send(Key::Char('Y'))?;
     let screen = terminal.snapshot_after(|screen| screen.contains("Target   Code Point"))?;
     assert!(!footer_contains(&screen, &["Target"]), "{screen}");
@@ -842,7 +844,8 @@ fn inspects_a_text_sequence_and_preserves_its_position_across_search() -> termle
     terminal.send(Key::Down)?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
-        screen.contains("Sequence 2/3 / Inspector")
+        screen.row_text(0).contains("Sequence / Inspector")
+            && screen.row_text(2).contains(" · 2/3")
             && screen.contains("U+2192")
             && screen.contains("RIGHTWARDS ARROW")
     })?;
@@ -855,7 +858,8 @@ fn inspects_a_text_sequence_and_preserves_its_position_across_search() -> termle
     })?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
-        screen.contains("Sequence 2/3 / Inspector")
+        screen.row_text(0).contains("Sequence / Inspector")
+            && screen.row_text(2).contains(" · 2/3")
             && screen.contains("U+03A9")
             && screen.contains("GREEK CAPITAL LETTER OMEGA")
     })?;
@@ -864,7 +868,8 @@ fn inspects_a_text_sequence_and_preserves_its_position_across_search() -> termle
     terminal.wait_until(|screen| screen.contains("3 code points"))?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
-        screen.contains("Sequence 2/3 / Inspector")
+        screen.row_text(0).contains("Sequence / Inspector")
+            && screen.row_text(2).contains(" · 2/3")
             && screen.contains("U+2192")
             && screen.contains("RIGHTWARDS ARROW")
     })?;
@@ -924,7 +929,9 @@ fn normalization_comparison_highlights_changes_and_preserves_navigation() -> ter
     terminal.wait_until(|screen| screen.contains("7 code points"))?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
-        screen.contains("Sequence 2/7 / Inspector") && screen.contains("COMBINING ACUTE ACCENT")
+        screen.row_text(0).contains("Sequence / Inspector")
+            && screen.row_text(2).contains(" · 2/7")
+            && screen.contains("COMBINING ACUTE ACCENT")
     })?;
     quit(&mut terminal)?;
     Ok(())

@@ -52,10 +52,23 @@ pub fn viewport_metrics(area: Rect, state: &AppState) -> ViewportMetrics {
 
 pub fn render(frame: &mut Frame, area: Rect, state: &AppState, color_theme: &ColorTheme) {
     let canvas = workspace::primary_canvas(area);
+    let mut title = format!("Properties · {}", state.selected());
+    if !state.inspecting_bookmark()
+        && let Some(sequence) = state.sequence()
+    {
+        title.push_str(&format!(
+            " · {}/{}",
+            sequence.selected_index() + 1,
+            sequence.code_points().len()
+        ));
+    }
+    if state.bookmarks().contains(state.selected()) {
+        title.push_str(" · * Bookmarked");
+    }
     workspace::render_heading(
         frame,
         Rect::new(canvas.x, canvas.y, canvas.width, canvas.height.min(1)),
-        "Properties",
+        &title,
         Some(state.inspector().display_mode().label()),
         color_theme,
     );

@@ -2,9 +2,9 @@
 source: src/ui/render.rs
 expression: "render_after_inspector_move(&state, width, height, InspectorMove::Last,)"
 ---
- sauva / Inspector                                                                           U+00E9
+ sauva / Inspector
 
- Properties                                       Relevant  │ Glyph
+ Properties · U+00E9                              Relevant  │ Glyph
   East Asian Width           A — Ambiguous                  │  Font     —
   Bidi Class                 L — Left To Right              │  Version  —
  ─────────────────────────────────────────────────────────  │

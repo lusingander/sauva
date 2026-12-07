@@ -109,9 +109,9 @@ fn header_location(state: &AppState, context: Context) -> String {
         Context::Inspector if state.inspecting_bookmark() => "Bookmarks / Inspector".to_owned(),
         Context::Inspector => state.sequence().map_or_else(
             || "Inspector".to_owned(),
-            |sequence| {
+            |_| {
                 format!(
-                    "{} {}/{} / Inspector",
+                    "{} / Inspector",
                     if state.showing_normalization_result() {
                         format!(
                             "Sequence / {} Result",
@@ -119,9 +119,7 @@ fn header_location(state: &AppState, context: Context) -> String {
                         )
                     } else {
                         "Sequence".to_owned()
-                    },
-                    sequence.selected_index() + 1,
-                    sequence.code_points().len()
+                    }
                 )
             },
         ),
@@ -170,15 +168,7 @@ fn compact_location(location: &str, width: usize) -> String {
 
 fn header_status(state: &AppState) -> String {
     match state.view() {
-        View::Inspector => format!(
-            "{}{}",
-            state.selected(),
-            if state.bookmarks().contains(state.selected()) {
-                "  * Bookmarked"
-            } else {
-                ""
-            }
-        ),
+        View::Inspector => String::new(),
         View::Bookmarks => {
             let count = state.bookmarks().entries().len();
             let label = format!(
@@ -658,7 +648,7 @@ mod tests {
     }
 
     #[test]
-    fn bookmarking_changes_the_inspector_header_without_moving_its_properties() {
+    fn bookmarking_changes_the_fixed_inspector_heading_without_moving_its_properties() {
         let mut state = AppState::default();
         let before = render_to_text(&state, 60, 16);
         state.set_bookmarks(vec![crate::bookmarks::Bookmark::new(
@@ -669,14 +659,16 @@ mod tests {
         assert!(
             after
                 .lines()
-                .next()
+                .nth(2)
                 .unwrap()
-                .contains("U+0041  * Bookmarked")
+                .contains("U+0041 · * Bookmarked")
         );
         assert_eq!(
-            before.lines().skip(1).collect::<Vec<_>>(),
-            after.lines().skip(1).collect::<Vec<_>>()
+            before.lines().skip(3).collect::<Vec<_>>(),
+            after.lines().skip(3).collect::<Vec<_>>()
         );
+        let scrolled = render_after_inspector_move(&state, 60, 16, InspectorMove::Last);
+        assert_eq!(scrolled.lines().nth(2), after.lines().nth(2));
         update(&mut state, Action::OpenBookmarks);
         state.set_bookmarks(Vec::new());
         let empty = render_to_text(&state, 100, 30);
@@ -886,16 +878,18 @@ mod tests {
         update(&mut state, Action::OpenNormalization);
         update(&mut state, Action::InspectNormalizationResult);
         update(&mut state, Action::InspectSequenceCodePoint);
-        let header = render_to_text(&state, 60, 16)
-            .lines()
-            .next()
-            .unwrap()
-            .to_owned();
+        let text = render_to_text(&state, 60, 16);
+        let header = text.lines().next().unwrap().to_owned();
         assert!(
-            header.contains("sauva / Sequence / NFC Result 1/1 / Inspector"),
+            header.contains("sauva / Sequence / NFC Result / Inspector"),
             "{header}"
         );
-        assert!(header.ends_with("U+00C1"), "{header}");
+        assert!(
+            text.lines()
+                .nth(2)
+                .unwrap()
+                .contains("Properties · U+00C1 · 1/1")
+        );
     }
 
     #[test]

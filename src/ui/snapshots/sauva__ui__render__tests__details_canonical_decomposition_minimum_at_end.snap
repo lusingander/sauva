@@ -2,9 +2,9 @@
 source: src/ui/render.rs
 expression: "render_to_text(&state, width, height)"
 ---
- sauva / Inspector                                   U+00E9
+ sauva / Inspector
 
- Properties                                       Relevant
+ Properties · U+00E9                              Relevant
   Rust char                  '\u{E9}'
   Unicode Escape             \u00E9
  ─────────────────────────────────────────────────────────

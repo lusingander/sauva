@@ -2,9 +2,9 @@
 source: src/ui/render.rs
 expression: "render_after_inspector_move(&state, width, height,\nInspectorMove::PageForward,)"
 ---
- sauva / Inspector                                   U+00E9
+ sauva / Inspector
 
- Properties                                       Relevant
+ Properties · U+00E9                              Relevant
   Code Point                 U+00E9                       ┃
   Primary Name                                            ┃
     LATIN SMALL LETTER E WITH ACUTE                       ┃
