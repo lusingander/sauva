@@ -31,7 +31,7 @@ pub fn format_bookmark_date(
     format: &str,
     time_zone: TimeZone,
 ) -> Result<String, jiff::Error> {
-    strtime::format(format, &timestamp.to_zoned(time_zone))
+    strtime::format(format, &timestamp.to_zoned_datetime(time_zone))
 }
 
 fn validate_bookmark_date_format(value: &str, _: &()) -> garde::Result {

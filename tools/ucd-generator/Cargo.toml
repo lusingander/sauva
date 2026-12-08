@@ -8,4 +8,4 @@ publish = false
 [dependencies]
 
 [dev-dependencies]
-rstest = { version = "0.28.0", default-features = false }
+rstest = { version = "0.29.1", default-features = false }
