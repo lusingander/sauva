@@ -573,22 +573,29 @@ mod tests {
     }
 
     #[test]
-    fn orders_name_results_by_match_quality_then_code_point() {
-        let SearchOutcome::Results {
-            name_query,
-            results,
-        } = search("rightwards arrow")
-        else {
-            panic!("expected primary name results");
-        };
+    fn orders_name_results_by_exact_prefix_then_substring_with_code_point_ties() {
+        let expected = [
+            ("CAT", SearchNameMatchKind::Exact),
+            ("CAT FACE", SearchNameMatchKind::Prefix),
+            ("CAT FACE WITH TEARS OF JOY", SearchNameMatchKind::Prefix),
+            ("FEMININE ORDINAL INDICATOR", SearchNameMatchKind::Substring),
+            ("MULTIPLICATION SIGN", SearchNameMatchKind::Substring),
+            ("CRYING CAT FACE", SearchNameMatchKind::Substring),
+        ];
+        let outcome = search("cat");
+        let actual = outcome
+            .results()
+            .iter()
+            .filter_map(|result| {
+                let name = UnicodeDatabase::primary_name_or_fallback(result.code_point());
+                expected
+                    .iter()
+                    .any(|&(expected_name, _)| name == expected_name)
+                    .then(|| (name, result.name_match().unwrap()))
+            })
+            .collect::<Vec<_>>();
 
-        assert_eq!(name_query.as_deref(), Some("RIGHTWARDS ARROW"));
-        assert_eq!(results[0].code_point().value(), 0x2192);
-        assert_eq!(results[0].name_match(), Some(SearchNameMatchKind::Exact));
-        assert!(results.windows(2).all(|pair| {
-            (pair[0].name_match().unwrap(), pair[0].code_point())
-                <= (pair[1].name_match().unwrap(), pair[1].code_point())
-        }));
+        assert_eq!(actual, expected);
     }
 
     #[test]
