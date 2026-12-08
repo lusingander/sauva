@@ -309,32 +309,17 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
     Ok(())
 }
 
-#[rstest]
-#[case(false)]
-#[case(true)]
-fn bookmark_filter_connects_editing_inspection_sorting_and_removal(
-    #[case] custom_keys: bool,
-) -> termlens::Result<()> {
+#[test]
+fn bookmark_filter_connects_editing_inspection_sorting_and_removal() -> termlens::Result<()> {
     let directory = tempdir()?;
     let config = directory.path().join("config.toml");
-    let mut config_text = r#"
-        [ui.input_cursor]
-        text = '|'
-    "#
-    .to_owned();
-    if custom_keys {
-        config_text.push_str(
-            r#"
-            [keybindings.bookmarks]
-            filter = ['f']
-            close = ['f5']
-            [keybindings.bookmarks_filter]
-            apply = ['f3']
-            close = ['f4']
+    fs::write(
+        &config,
+        r#"
+            [ui.input_cursor]
+            text = '|'
         "#,
-        );
-    }
-    fs::write(&config, config_text)?;
+    )?;
     let data = directory.path().join("sauva");
     fs::create_dir(&data)?;
     let path = data.join("bookmarks.toml");
@@ -350,11 +335,6 @@ fn bookmark_filter_connects_editing_inspection_sorting_and_removal(
         added_at = '2022-01-01T00:00:00Z'
     "#;
     fs::write(&path, original)?;
-    let (open, apply, clear, close) = if custom_keys {
-        (Key::Char('f'), Key::F(3), Key::F(4), Key::F(5))
-    } else {
-        (Key::Char('/'), Key::Enter, Key::Esc, Key::Esc)
-    };
     let mut terminal = termlens::bin!(
         "sauva",
         size(100, 30),
@@ -367,39 +347,19 @@ fn bookmark_filter_connects_editing_inspection_sorting_and_removal(
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("3 bookmarks") && selected_list_item(screen, "U+0041")
     })?;
-    terminal.send(open)?;
+    terminal.send(Key::Char('/'))?;
     terminal.wait_until(|screen| screen.row_text(2).contains("Filter  |"))?;
     terminal.send_str("LaTiN")?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("Filter  LaTiN|")
             && screen.row_text(4).contains("2 / 3 bookmarks")
     })?;
-    if custom_keys {
-        // The default apply key is inactive after remapping it.
-        terminal.send(Key::Enter)?;
-    }
-    terminal.send(Key::F(1))?;
-    terminal.wait_until(|screen| {
-        screen.contains("Keybindings · Filter Bookmarks") && screen.contains("Apply the filter")
-    })?;
-    terminal.send(Key::Esc)?;
-    terminal.wait_until(|screen| {
-        screen.row_text(2).contains("Filter  LaTiN|")
-            && footer_contains(
-                screen,
-                &[if custom_keys {
-                    "F3 Apply"
-                } else {
-                    "Enter Apply"
-                }],
-            )
-    })?;
     resize_and_wait(&mut terminal, 60, 16, |screen| {
         screen.row_text(2).contains("Filter  LaTiN|")
             && !screen.contains("│")
             && footer_contains(screen, &["Clear"])
     })?;
-    terminal.send(apply)?;
+    terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("Filter: LaTiN")
             && screen.row_text(2).contains("2 / 3 bookmarks")
@@ -430,7 +390,7 @@ fn bookmark_filter_connects_editing_inspection_sorting_and_removal(
             && selected_list_item(screen, "U+0041")
             && footer_contains(screen, &["Removed bookmark U+0042"])
     })?;
-    terminal.send(open)?;
+    terminal.send(Key::Char('/'))?;
     terminal.wait_until(|screen| screen.row_text(2).contains("Filter  LaTiN|"))?;
     terminal.send(Key::Ctrl('u'))?;
     terminal.send_str("u+2192")?;
@@ -438,42 +398,42 @@ fn bookmark_filter_connects_editing_inspection_sorting_and_removal(
         screen.row_text(2).contains("Filter  u+2192|")
             && screen.row_text(4).contains("1 / 2 bookmarks")
     })?;
-    terminal.send(apply)?;
+    terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("Filter:") && selected_list_item(screen, "U+2192")
     })?;
-    terminal.send(open)?;
+    terminal.send(Key::Char('/'))?;
     terminal.wait_until(|screen| screen.row_text(2).contains("Filter  u+2192|"))?;
     terminal.send_str("x")?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("Filter  u+2192x|") && screen.contains("No matching bookmarks")
     })?;
-    terminal.send(clear)?;
+    terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("2 bookmarks")
             && !screen.row_text(2).contains("Filter")
             && selected_list_item(screen, "U+2192")
     })?;
-    terminal.send(open)?;
+    terminal.send(Key::Char('/'))?;
     terminal.wait_until(|screen| screen.row_text(2).contains("Filter  |"))?;
     terminal.send_str("no matches")?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("Filter  no matches|")
             && screen.contains("No matching bookmarks")
     })?;
-    terminal.send(apply)?;
+    terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("Filter:")
             && screen.row_text(2).contains("0 / 2 bookmarks")
             && screen.contains("No matching bookmarks")
     })?;
-    terminal.send(close)?;
+    terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("2 bookmarks")
             && selected_list_item(screen, "U+2192")
             && !screen.contains("No matching bookmarks")
     })?;
-    terminal.send(close)?;
+    terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
         screen.row_text(0).contains("Inspector") && screen.row_text(2).contains("U+0041")
     })?;
@@ -490,14 +450,22 @@ fn bookmark_filter_connects_editing_inspection_sorting_and_removal(
 }
 
 #[test]
-fn bookmark_sort_switches_with_a_custom_key_without_writing_the_file() -> termlens::Result<()> {
+fn bookmark_custom_bindings_drive_sorting_and_filtering_without_writing_the_file()
+-> termlens::Result<()> {
     let directory = tempdir()?;
     let config = directory.path().join("config.toml");
     fs::write(
         &config,
         r#"
+            [ui.input_cursor]
+            text = '|'
             [keybindings.bookmarks]
             switch_sort = ['o']
+            filter = ['f']
+            close = ['f5']
+            [keybindings.bookmarks_filter]
+            apply = ['f3']
+            close = ['f4']
         "#,
     )?;
     let data = directory.path().join("sauva");
@@ -540,6 +508,49 @@ fn bookmark_sort_switches_with_a_custom_key_without_writing_the_file() -> termle
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("Newest first") && footer_contains(screen, &["o Sort"])
     })?;
+    terminal.send(Key::Char('f'))?;
+    terminal.wait_until(|screen| screen.row_text(2).contains("Filter  |"))?;
+    terminal.send_str("letter a")?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Filter  letter a|")
+            && screen.row_text(4).contains("1 / 3 bookmarks")
+    })?;
+    // The default apply key is inactive after remapping it.
+    terminal.send(Key::Enter)?;
+    terminal.send(Key::F(1))?;
+    terminal.wait_until(|screen| {
+        screen.contains("Keybindings · Filter Bookmarks")
+            && screen.contains("F3")
+            && screen.contains("F4")
+    })?;
+    terminal.send(Key::Esc)?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Filter  letter a|")
+            && footer_contains(screen, &["F3 Apply", "F4 Clear"])
+    })?;
+    terminal.send(Key::F(3))?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("Filter:")
+            && screen.row_text(2).contains("1 / 3 bookmarks")
+            && selected_list_item(screen, "U+0041")
+            && footer_contains(screen, &["F5 Clear"])
+    })?;
+    terminal.send(Key::F(5))?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("3 bookmarks")
+            && !screen.row_text(2).contains("Filter:")
+            && footer_contains(screen, &["F5 Close"])
+    })?;
+    terminal.send(Key::Char('f'))?;
+    terminal.wait_until(|screen| screen.row_text(2).contains("Filter  |"))?;
+    terminal.send_str("letter b")?;
+    terminal.wait_until(|screen| screen.row_text(2).contains("Filter  letter b|"))?;
+    terminal.send(Key::F(4))?;
+    terminal.wait_until(|screen| {
+        screen.row_text(2).contains("3 bookmarks")
+            && selected_list_item(screen, "U+0041")
+            && footer_contains(screen, &["o Sort", "F5 Close"])
+    })?;
     for (label, first) in [
         ("Oldest first", "U+0041"),
         ("Code point asc", "U+0041"),
@@ -555,6 +566,10 @@ fn bookmark_sort_switches_with_a_custom_key_without_writing_the_file() -> termle
             "{screen}"
         );
     }
+    terminal.send(Key::F(5))?;
+    terminal.wait_until(|screen| {
+        screen.row_text(0).contains("Inspector") && screen.row_text(2).contains("U+0041")
+    })?;
     quit(&mut terminal)?;
     assert_eq!(fs::read_to_string(&path)?, source);
     Ok(())
