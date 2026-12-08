@@ -1781,15 +1781,29 @@ fn redraws_across_the_minimum_terminal_size_boundary() -> termlens::Result<()> {
     windows,
     ignore = "ConPTY does not preserve Kitty graphics transmissions"
 )]
-fn transmits_and_deletes_the_kitty_glyph_preview() -> termlens::Result<()> {
+fn synchronizes_kitty_glyph_updates_across_copy_dialog_transitions() -> termlens::Result<()> {
     let mut terminal = spawn("force")?;
     let screen = terminal.snapshot_after(|screen| {
         screen.contains("Font") && screen.contains("Regular") && screen.graphics().kitty() == 1
     })?;
 
     assert_eq!(screen.graphics().kitty(), 1, "{screen}");
+    assert!(screen.repaints() > 0, "{screen}");
+
+    terminal.send(Key::Char('Y'))?;
+    let dialog = terminal.snapshot_after(|screen| footer_contains(screen, &["Enter Copy"]))?;
+    assert_eq!(dialog.repaints(), screen.repaints() + 1);
+    assert_eq!(dialog.graphics().deletes(), 1);
+
+    terminal.send(Key::Esc)?;
+    let restored = terminal.snapshot_after(|screen| {
+        screen.contains("Font")
+            && footer_contains(screen, &["Y Copy..."])
+            && screen.graphics().kitty() == 2
+    })?;
+    assert_eq!(restored.repaints(), dialog.repaints() + 1);
 
     quit(&mut terminal)?;
-    assert_eq!(terminal.screen().graphics().deletes(), 1);
+    assert_eq!(terminal.screen().graphics().deletes(), 2);
     Ok(())
 }

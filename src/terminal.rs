@@ -4,8 +4,9 @@ use ratatui::{
     DefaultTerminal,
     backend::Backend,
     crossterm::{
+        ExecutableCommand, QueueableCommand,
         event::{self, Event},
-        terminal::window_size,
+        terminal::{BeginSynchronizedUpdate, EndSynchronizedUpdate, window_size},
     },
     layout::Rect,
 };
@@ -79,6 +80,7 @@ fn run_event_loop(
     ui: &UiSettings,
     keymap: &ResolvedKeymap,
 ) -> io::Result<()> {
+    let mut needs_clear = false;
     while state.is_running() {
         let size = terminal.size()?;
         let area = Rect::new(0, 0, size.width, size.height);
@@ -93,18 +95,38 @@ fn run_event_loop(
             width: size.width,
             height: size.height,
         });
-        let preview_update = preview_runtime.synchronize(
-            terminal.backend_mut(),
-            preview_code_point,
-            preview_placeholder,
-            terminal_pixels,
-        );
-        update(state, Action::UpdateGlyphPreview(preview_update));
-        resize_active_view(state, area, keymap);
-        terminal.draw(|frame| {
-            render::render(frame, state, color_theme, ui, keymap);
-            preview_runtime.render_image(frame.buffer_mut());
-        })?;
+        terminal.backend_mut().queue(BeginSynchronizedUpdate)?;
+        let draw_result = (|| {
+            if needs_clear {
+                // Some terminals retain parts of combining-character sequences after a differential redraw.
+                // Clear at screen boundaries so the next screen starts from empty cells without clearing during ordinary navigation.
+                // A full redraw does not need Terminal::clear's cursor-position query.
+                terminal.backend_mut().clear()?;
+                // The last draw left the current buffer empty; discard the previous frame.
+                terminal.swap_buffers();
+            }
+            let preview_update = preview_runtime.synchronize(
+                terminal.backend_mut(),
+                preview_code_point,
+                preview_placeholder,
+                terminal_pixels,
+            );
+            update(state, Action::UpdateGlyphPreview(preview_update));
+            resize_active_view(state, area, keymap);
+            terminal
+                .draw(|frame| {
+                    render::render(frame, state, color_theme, ui, keymap);
+                    preview_runtime.render_image(frame.buffer_mut());
+                })
+                .map(|_| ())
+        })();
+        // Release the synchronized update even when clearing or drawing fails, before reading input.
+        let end_result = terminal
+            .backend_mut()
+            .execute(EndSynchronizedUpdate)
+            .map(|_| ());
+        draw_result.and(end_result)?;
+        needs_clear = false;
 
         if let Event::Key(key) = event::read()?
             && let Some(action) = action_for_key(state, key, keymap)
@@ -114,14 +136,7 @@ fn run_event_loop(
             handle_clipboard_request(state, clipboard);
             handle_reference_request(state, |url| open::that_detached(url));
             handle_bookmark_request(state);
-            if previous_screen != VisibleScreen::for_state(state) {
-                // Some terminals retain parts of combining-character sequences after a differential redraw.
-                // Clear at screen boundaries so the next screen starts from empty cells without clearing during ordinary navigation.
-                // A full redraw does not need Terminal::clear's cursor-position query.
-                terminal.backend_mut().clear()?;
-                // The last draw left the current buffer empty; discard the previous frame.
-                terminal.swap_buffers();
-            }
+            needs_clear = previous_screen != VisibleScreen::for_state(state);
         }
     }
 
