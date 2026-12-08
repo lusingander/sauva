@@ -23,6 +23,13 @@ env:
 
 jobs:
   cargo-deny:
+    strategy:
+      matrix:
+        include:
+          - manifest: Cargo.toml
+            args: ''
+          - manifest: tools/ucd-generator/Cargo.toml
+            args: --allow license-not-encountered
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -30,4 +37,7 @@ jobs:
       - name: Check advisories, licenses, and sources
         uses: EmbarkStudios/cargo-deny-action@v2.1.1
         with:
+          manifest-path: ${{ matrix.manifest }}
+          arguments: --all-features --config deny.toml
           command: check advisories licenses sources
+          command-arguments: ${{ matrix.args }}
