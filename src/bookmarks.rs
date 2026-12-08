@@ -260,9 +260,6 @@ impl BookmarkState {
     }
 
     pub fn switch_sort(&mut self) {
-        if self.is_editing_filter() {
-            return;
-        }
         let selected = self.selected().map(Bookmark::code_point);
         self.sort = self.sort.next();
         self.sort_and_select(selected);
@@ -308,9 +305,6 @@ impl BookmarkState {
     }
 
     pub fn move_selection(&mut self, movement: BookmarkMove) {
-        if self.is_editing_filter() {
-            return;
-        }
         let last = self.item_count().saturating_sub(1);
         let page = self.visible_range().len().max(1);
         self.selected_index = match movement {
@@ -752,29 +746,15 @@ mod tests {
     }
 
     #[test]
-    fn filter_preserves_matching_selection_and_has_no_actions_for_empty_results() {
+    fn filter_keeps_matching_selection_and_restores_it_after_empty_results() {
         let mut state = filter_test_state();
         state.select(CodePoint::from('B'));
         state.open_filter();
         edit_filter(&mut state, "latin");
         assert_eq!(state.selected().unwrap().code_point(), CodePoint::from('B'));
-        state.move_selection(BookmarkMove::First);
-        state.switch_sort();
-        assert_eq!(state.selected().unwrap().code_point(), CodePoint::from('B'));
-        assert_eq!(state.sort(), BookmarkSort::NewestFirst);
         edit_filter(&mut state, "no matches");
         state.apply_filter();
-        for movement in [
-            BookmarkMove::Previous,
-            BookmarkMove::Next,
-            BookmarkMove::PageForward,
-            BookmarkMove::PageBackward,
-            BookmarkMove::First,
-            BookmarkMove::Last,
-        ] {
-            state.move_selection(movement);
-            assert!(state.selected().is_none());
-        }
+        assert!(state.selected().is_none());
         state.open_filter();
         assert_eq!(state.filter().unwrap().value(), "no matches");
         state.close_filter();

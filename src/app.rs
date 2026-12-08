@@ -610,11 +610,16 @@ mod tests {
             Action::InspectBookmark,
             Action::CloseBookmarks,
             Action::SwitchBookmarkSort,
+            Action::MoveBookmarks(BookmarkMove::Last),
         ] {
             update(&mut state, action);
         }
         assert!(state.take_bookmark_request().is_none());
         assert_eq!(state.view(), View::Bookmarks);
+        assert_eq!(
+            state.bookmarks().selected().unwrap().code_point(),
+            CodePoint::from('A')
+        );
         assert_eq!(
             state.bookmarks().sort(),
             crate::bookmarks::BookmarkSort::NewestFirst
