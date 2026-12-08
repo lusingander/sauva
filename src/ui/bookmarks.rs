@@ -10,11 +10,13 @@ use ratatui::{
 use crate::{
     app::AppState,
     ui::{
+        applied_filter_label,
         key_value::{self, KeyValue},
-        layout,
+        layout, matched_spans,
         scrollbar::{self, ViewportScrollbar},
         selectable_list_line, selection_preview,
         settings::{UiSettings, format_bookmark_date},
+        text_input,
         theme::ColorTheme,
         workspace,
     },
@@ -28,14 +30,40 @@ pub fn render(
     color_theme: &ColorTheme,
     ui: &UiSettings,
 ) {
-    let layout = layout::bookmarks(area);
     let bookmarks = state.bookmarks();
+    let editing = bookmarks.is_editing_filter();
+    let layout = layout::bookmarks(area, editing);
+    if let Some(input) = layout.input {
+        text_input::render(
+            frame,
+            input,
+            bookmarks.filter().unwrap(),
+            "Filter  ",
+            &ui.input_cursor,
+            color_theme,
+        );
+    }
+    let query = bookmarks.filter().map(|input| input.value().trim_ascii());
     let count = bookmarks.entries().len();
-    let summary = format!(
-        "{count} {} · {}",
-        if count == 1 { "bookmark" } else { "bookmarks" },
-        bookmarks.sort().label()
-    );
+    let count_label = if query.is_some() {
+        format!("{} / {count} bookmarks", bookmarks.item_count())
+    } else {
+        format!(
+            "{count} {}",
+            if count == 1 { "bookmark" } else { "bookmarks" }
+        )
+    };
+    let summary = format!("{count_label} · {}", bookmarks.sort().label());
+    let summary = if !editing && let Some(query) = query {
+        let suffix = format!(" · {summary}");
+        let heading = workspace::primary_section(layout.list).heading;
+        let query_width = usize::from(heading.width).saturating_sub(
+            Line::from("Bookmarks  ").width() + Line::from(suffix.as_str()).width(),
+        );
+        format!("{}{suffix}", applied_filter_label(query, query_width))
+    } else {
+        summary
+    };
     let content = workspace::render_primary_heading(
         frame,
         layout.list,
@@ -52,13 +80,23 @@ pub fn render(
                 Style::new().fg(color_theme.muted),
             ),
         ]
+    } else if bookmarks.item_count() == 0 {
+        vec![Line::styled(
+            "No matching bookmarks",
+            Style::new().fg(color_theme.muted),
+        )]
     } else {
         visible
             .clone()
             .map(|index| {
+                let selected = !editing && index == bookmarks.selected_index();
                 selectable_list_line(
-                    bookmark_line(bookmarks.entries()[index].code_point()),
-                    index == bookmarks.selected_index(),
+                    bookmark_line(
+                        bookmarks.item(index).unwrap().code_point(),
+                        query,
+                        color_theme.match_style(selected),
+                    ),
+                    selected,
                     content.width,
                     color_theme.selection,
                 )
@@ -67,12 +105,12 @@ pub fn render(
     };
     frame.render_widget(Paragraph::new(lines), content);
     frame.render_widget(
-        ViewportScrollbar::new(bookmarks.entries().len(), visible)
-            .style(color_theme.border_style()),
+        ViewportScrollbar::new(bookmarks.item_count(), visible).style(color_theme.border_style()),
         scrollbar::area_for_primary(frame.area(), layout.list, content),
     );
+    let selected = bookmarks.selected().filter(|_| !editing);
     if let Some(preview) = layout.preview {
-        if let Some(bookmark) = bookmarks.selected() {
+        if let Some(bookmark) = selected {
             selection_preview::render_bookmark(
                 frame,
                 preview,
@@ -96,7 +134,7 @@ pub fn render(
             Rect::new(summary.x + 1, summary.y, summary.width.saturating_sub(3), 1),
             color_theme,
         );
-        if let Some(bookmark) = bookmarks.selected() {
+        if let Some(bookmark) = selected {
             let formatted = format_bookmark_date(
                 bookmark.added_at(),
                 &ui.bookmark_date_format,
@@ -121,7 +159,7 @@ pub fn render(
     }
 }
 
-fn bookmark_line(code_point: CodePoint) -> Line<'static> {
+fn bookmark_line(code_point: CodePoint, query: Option<&str>, match_style: Style) -> Line<'static> {
     let representation = UnicodeDatabase::display_representation(code_point);
     let text = representation.as_str();
     let width = Line::from(text).width();
@@ -130,12 +168,18 @@ fn bookmark_line(code_point: CodePoint) -> Line<'static> {
     } else {
         vec![Span::raw("·   ")]
     };
-    spans.push(Span::raw(format!("{:<8}  ", code_point.to_string())));
+    let notation = code_point.to_string();
+    spans.extend(matched_spans(&notation, query, match_style));
+    spans.push(Span::raw(
+        " ".repeat(8usize.saturating_sub(notation.len()) + 2),
+    ));
     if !matches!(width, 1 | 2) {
         spans.push(Span::raw(format!("{text} — ")));
     }
-    spans.push(Span::raw(UnicodeDatabase::primary_name_or_fallback(
-        code_point,
-    )));
+    spans.extend(matched_spans(
+        UnicodeDatabase::primary_name_or_fallback(code_point),
+        query,
+        match_style,
+    ));
     Line::from(spans)
 }

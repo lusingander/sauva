@@ -5,12 +5,12 @@ use ratatui::{
     text::{Line, Span},
     widgets::Paragraph,
 };
-use unicode_segmentation::UnicodeSegmentation;
 
 use crate::{
     app::AppState,
     browser::{BrowseLevel, BrowseState},
     ui::{
+        applied_filter_label,
         key_value::{self, KeyValue},
         layout::{self, browser},
         matched_spans,
@@ -195,27 +195,6 @@ fn render_block_navigator(
             .style(color_theme.border_style()),
         scrollbar::area_for_primary(frame.area(), area, content),
     );
-}
-
-fn applied_filter_label(query: &str, width: usize) -> String {
-    let text = format!("Filter: {query}");
-    if Line::from(text.as_str()).width() <= width {
-        return text;
-    }
-    let mut label = String::new();
-    let mut used = 0;
-    for grapheme in text.graphemes(true) {
-        let grapheme_width = Span::raw(grapheme).width();
-        if used + grapheme_width >= width {
-            break;
-        }
-        label.push_str(grapheme);
-        used += grapheme_width;
-    }
-    if width > 0 {
-        label.push('…');
-    }
-    label
 }
 
 fn render_block_context(

@@ -58,6 +58,12 @@ pub fn action_for_key(state: &AppState, key: KeyEvent, keymap: &ResolvedKeymap) 
         {
             return Some(Action::CloseBlockFilter);
         }
+        if context == Context::Bookmarks
+            && command == Command::Close
+            && state.bookmarks().filter().is_some()
+        {
+            return Some(Action::CloseBookmarkFilter);
+        }
         return action_for_command(context, command);
     }
 
@@ -66,6 +72,7 @@ pub fn action_for_key(state: &AppState, key: KeyEvent, keymap: &ResolvedKeymap) 
         return match base_context {
             Context::Search => request.map(Action::EditSearch),
             Context::BrowseBlockFilter => request.map(Action::EditBlockFilter),
+            Context::BookmarksFilter => request.map(Action::EditBookmarkFilter),
             _ => None,
         };
     }
@@ -87,6 +94,7 @@ pub fn view_context_for_state(state: &AppState) -> Context {
     match state.view() {
         View::Inspector => Context::Inspector,
         View::Search => Context::Search,
+        View::Bookmarks if state.bookmarks().is_editing_filter() => Context::BookmarksFilter,
         View::Bookmarks => Context::Bookmarks,
         View::Sequence => {
             if state.showing_normalization_result() {
@@ -170,6 +178,9 @@ fn action_for_command(context: Context, command: Command) -> Option<Action> {
         (X::Bookmarks, C::Last) => Some(Action::MoveBookmarks(BookmarkMove::Last)),
         (X::Bookmarks, C::Activate) => Some(Action::InspectBookmark),
         (X::Bookmarks, C::SwitchSort) => Some(Action::SwitchBookmarkSort),
+        (X::Bookmarks, C::OpenFilter) => Some(Action::OpenBookmarkFilter),
+        (X::BookmarksFilter, C::ApplyFilter) => Some(Action::ApplyBookmarkFilter),
+        (X::BookmarksFilter, C::Close) => Some(Action::CloseBookmarkFilter),
         (X::Inspector, C::BrowsePlanes) => Some(Action::OpenBrowser(BrowseLevel::Plane)),
         (X::Inspector, C::BrowseRanges) => Some(Action::OpenBrowser(BrowseLevel::Range)),
         (X::Inspector, C::BrowseBlocks) => Some(Action::OpenBrowser(BrowseLevel::Block)),
@@ -711,6 +722,10 @@ mod tests {
                 block_filter_state(),
                 Action::EditBlockFilter(InputRequest::InsertChar(character)),
             ),
+            (
+                bookmark_filter_state(),
+                Action::EditBookmarkFilter(InputRequest::InsertChar(character)),
+            ),
         ] {
             assert_eq!(
                 action_for_key(
@@ -795,6 +810,7 @@ mod tests {
         for (state, expected) in [
             (search_state(), Action::EditSearch(request)),
             (block_filter_state(), Action::EditBlockFilter(request)),
+            (bookmark_filter_state(), Action::EditBookmarkFilter(request)),
         ] {
             assert_eq!(
                 action_for_key(&state, KeyEvent::new(code, KeyModifiers::NONE)),
@@ -903,6 +919,63 @@ mod tests {
         let mut state = browser_state(BrowseLevel::Block);
         crate::app::update(&mut state, Action::OpenBlockFilter);
         state
+    }
+
+    fn bookmark_filter_state() -> AppState {
+        let mut state = AppState::default();
+        crate::app::update(&mut state, Action::OpenBookmarks);
+        crate::app::update(&mut state, Action::OpenBookmarkFilter);
+        state
+    }
+
+    #[test]
+    fn bookmark_filter_keys_switch_context_and_yield_to_help() {
+        let mut state = bookmark_filter_state();
+        let key = |code| KeyEvent::new(code, KeyModifiers::NONE);
+        assert_eq!(context_for_state(&state), Context::BookmarksFilter);
+        for character in ['s', 'm', 'j', 'k', 'q', '/'] {
+            assert_eq!(
+                action_for_key(&state, key(KeyCode::Char(character))),
+                Some(Action::EditBookmarkFilter(InputRequest::InsertChar(
+                    character
+                )))
+            );
+        }
+        assert_eq!(
+            action_for_key(&state, key(KeyCode::Enter)),
+            Some(Action::ApplyBookmarkFilter)
+        );
+        assert_eq!(
+            action_for_key(&state, key(KeyCode::Esc)),
+            Some(Action::CloseBookmarkFilter)
+        );
+        crate::app::update(&mut state, Action::ToggleHelp);
+        assert_eq!(action_for_key(&state, key(KeyCode::Enter)), None);
+        assert_eq!(
+            action_for_key(&state, key(KeyCode::Esc)),
+            Some(Action::CloseHelp)
+        );
+        crate::app::update(&mut state, Action::CloseHelp);
+        crate::app::update(
+            &mut state,
+            Action::EditBookmarkFilter(InputRequest::InsertChar('a')),
+        );
+        crate::app::update(&mut state, Action::ApplyBookmarkFilter);
+        assert_eq!(context_for_state(&state), Context::Bookmarks);
+        for (code, expected) in [
+            (KeyCode::Char('/'), Action::OpenBookmarkFilter),
+            (KeyCode::Char('s'), Action::SwitchBookmarkSort),
+            (KeyCode::Char('m'), Action::ToggleBookmark),
+            (KeyCode::Enter, Action::InspectBookmark),
+            (KeyCode::Esc, Action::CloseBookmarkFilter),
+        ] {
+            assert_eq!(action_for_key(&state, key(code)), Some(expected));
+        }
+        crate::app::update(&mut state, Action::CloseBookmarkFilter);
+        assert_eq!(
+            action_for_key(&state, key(KeyCode::Esc)),
+            Some(Action::CloseBookmarks)
+        );
     }
 
     #[rustfmt::skip]

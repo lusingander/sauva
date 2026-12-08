@@ -101,6 +101,7 @@ fn header_location(state: &AppState, context: Context) -> String {
         Context::BrowsePlane => "Browse / Planes".to_owned(),
         Context::BrowseRange => "Browse / Ranges".to_owned(),
         Context::BrowseBlock | Context::BrowseBlockFilter => "Browse / Blocks".to_owned(),
+        Context::BookmarksFilter => "Bookmarks".to_owned(),
         Context::BrowseCodePoints => "Browse / Code Points".to_owned(),
         Context::NormalizationResult => format!(
             "Sequence / {} Result",
@@ -178,9 +179,13 @@ fn render_footer(
     let content = help::footer(
         context,
         state.has_inspector_parent(),
-        state
-            .browse()
-            .is_some_and(|browse| browse.block_filter().is_some()),
+        match context {
+            Context::Bookmarks => state.bookmarks().filter().is_some(),
+            Context::BrowseBlock => state
+                .browse()
+                .is_some_and(|browse| browse.block_filter().is_some()),
+            _ => false,
+        },
         state.copy_dialog().and_then(|_| state.copy_source()),
         area.width,
         keymap,
@@ -534,6 +539,95 @@ mod tests {
         }
     }
 
+    #[rstest::rstest]
+    #[case("latin", false, 100, 30, "bookmark_filter_editing_standard")]
+    #[case("latin", false, 60, 16, "bookmark_filter_editing_minimum")]
+    #[case("latin", true, 100, 30, "bookmark_filter_applied_standard")]
+    #[case("no matches", false, 100, 30, "bookmark_filter_no_results_standard")]
+    #[case(
+        "no matches",
+        true,
+        60,
+        16,
+        "bookmark_filter_applied_no_results_minimum"
+    )]
+    fn renders_bookmark_filter(
+        #[case] query: &str,
+        #[case] applied: bool,
+        #[case] width: u16,
+        #[case] height: u16,
+        #[case] snapshot: &str,
+    ) {
+        let mut state = fixtures::bookmark_filter(query);
+        if applied {
+            update(&mut state, Action::ApplyBookmarkFilter);
+        }
+        let ui = UiSettings {
+            bookmark_date_format: "Saved date".to_owned(),
+            ..UiSettings::default()
+        };
+        let buffer = render_to_buffer_with_ui(&state, width, height, &ColorTheme::default(), &ui);
+        insta::assert_snapshot!(snapshot, buffer_to_text(&buffer));
+    }
+
+    #[test]
+    fn bookmark_filter_hides_selection_while_editing_and_preserves_empty_states() {
+        for (width, height) in [MINIMUM_SIZE, STANDARD_SIZE, WIDE_SIZE] {
+            let mut state = fixtures::bookmark_filter("latin");
+            let theme = test_color_theme();
+            let editing = render_to_buffer(&state, width, height, &theme);
+            assert!(
+                !editing
+                    .content
+                    .iter()
+                    .any(|cell| cell.bg == theme.selection.bg)
+            );
+            assert!(!buffer_to_text(&editing).contains("Added at"));
+            update(&mut state, Action::ApplyBookmarkFilter);
+            let applied = render_to_buffer(&state, width, height, &theme);
+            assert!(
+                applied
+                    .content
+                    .iter()
+                    .any(|cell| cell.bg == theme.selection.bg)
+            );
+            assert!(buffer_to_text(&applied).contains("Added at"));
+            update(&mut state, Action::OpenBookmarkFilter);
+            update(
+                &mut state,
+                Action::EditBookmarkFilter(tui_input::InputRequest::InsertChar('!')),
+            );
+            assert!(render_to_text(&state, width, height).contains("No matching bookmarks"));
+            state.set_bookmarks(Vec::new());
+            let text = render_to_text(&state, width, height);
+            assert!(text.contains("No bookmarks yet"));
+            assert!(!text.contains("No matching bookmarks"));
+        }
+    }
+
+    #[test]
+    fn applied_bookmark_filter_clips_query_and_keeps_counts_and_sort_visible() {
+        for (width, height) in [MINIMUM_SIZE, STANDARD_SIZE, WIDE_SIZE] {
+            let query = "界e\u{301}".repeat(40);
+            let mut state = fixtures::bookmark_filter_applied(&query);
+            let text = render_to_text(&state, width, height);
+            let heading = text
+                .lines()
+                .nth(2)
+                .unwrap()
+                .split('│')
+                .next()
+                .unwrap()
+                .trim();
+            assert!(heading.starts_with("Bookmarks  "));
+            assert!(heading.contains("Filter: "));
+            assert!(heading.contains("… · "));
+            assert!(heading.ends_with("0 / 9 bookmarks · Newest first"));
+            update(&mut state, Action::OpenBookmarkFilter);
+            assert_eq!(state.bookmarks().filter().unwrap().value(), query);
+        }
+    }
+
     #[test]
     fn bookmarking_changes_the_fixed_inspector_heading_without_moving_its_properties() {
         let mut state = AppState::default();
@@ -818,6 +912,16 @@ mod tests {
         height: u16,
         color_theme: &ColorTheme,
     ) -> Buffer {
+        render_to_buffer_with_ui(state, width, height, color_theme, &UiSettings::default())
+    }
+
+    fn render_to_buffer_with_ui(
+        state: &AppState,
+        width: u16,
+        height: u16,
+        color_theme: &ColorTheme,
+        ui: &UiSettings,
+    ) -> Buffer {
         let mut state = state.clone();
         let keymap = ResolvedKeymap::default();
         synchronize_inspector(&mut state, width, height);
@@ -855,7 +959,7 @@ mod tests {
         let backend = TestBackend::new(width, height);
         let mut terminal = Terminal::new(backend).unwrap();
         terminal
-            .draw(|frame| render(frame, &state, color_theme, &UiSettings::default(), &keymap))
+            .draw(|frame| render(frame, &state, color_theme, ui, &keymap))
             .unwrap();
 
         terminal.backend().buffer().clone()
@@ -1162,6 +1266,7 @@ mod tests {
                 (fixtures::browse_ranges(), 3),
                 (fixtures::browse_blocks(), 3),
                 (fixtures::browse_block_filter_applied("latin"), 3),
+                (fixtures::bookmark_filter_applied("latin"), 3),
             ] {
                 let buffer = render_to_buffer(&state, width, height, &color_theme);
                 for x in 2..right {
@@ -1203,6 +1308,15 @@ mod tests {
                     3,
                     true,
                 ),
+                (fixtures::bookmark_filter(" \tLaTiN \t"), "LATIN", 5, false),
+                (
+                    fixtures::bookmark_filter_applied(" \tLaTiN \t"),
+                    "LATIN",
+                    3,
+                    true,
+                ),
+                (fixtures::bookmark_filter("u+004"), "U+004", 5, false),
+                (fixtures::bookmark_filter_applied("u+004"), "U+004", 3, true),
             ] {
                 let buffer = render_to_buffer(&state, width, height, &color_theme);
                 for (row, selected) in [(first_row, has_selection), (first_row + 1, false)] {
@@ -1905,6 +2019,7 @@ mod tests {
         for (state, position) in [
             (fixtures::search_name_results(), (25, 2)),
             (fixtures::browse_block_filter("latin"), (14, 2)),
+            (fixtures::bookmark_filter("latin"), (14, 2)),
         ] {
             let (width, height) = STANDARD_SIZE;
             let backend = TestBackend::new(width, height);
@@ -1931,6 +2046,7 @@ mod tests {
         for mut state in [
             fixtures::search_name_results(),
             fixtures::browse_block_filter("latin"),
+            fixtures::bookmark_filter("latin"),
         ] {
             let (width, height) = STANDARD_SIZE;
             let backend = TestBackend::new(width, height);

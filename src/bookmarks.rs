@@ -12,9 +12,10 @@ use std::{
 use fs2::FileExt;
 use jiff::Timestamp;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use tui_input::{Input, InputRequest};
 
 use crate::{
-    unicode::{CodePoint, parse_code_point_notation},
+    unicode::{CodePoint, UnicodeDatabase, parse_code_point_notation},
     viewport::ListViewport,
 };
 
@@ -118,6 +119,15 @@ pub struct BookmarkState {
     sort: BookmarkSort,
     selected_index: usize,
     viewport: ListViewport,
+    filter: Option<BookmarkFilter>,
+}
+
+#[derive(Debug, Clone)]
+struct BookmarkFilter {
+    input: Input,
+    editing: bool,
+    indices: Vec<usize>,
+    selected_before_edit: Option<CodePoint>,
 }
 
 impl BookmarkState {
@@ -132,7 +142,109 @@ impl BookmarkState {
     }
 
     pub fn selected(&self) -> Option<Bookmark> {
-        self.entries.get(self.selected_index).copied()
+        self.item(self.selected_index)
+    }
+
+    pub fn item(&self, index: usize) -> Option<Bookmark> {
+        let index = match &self.filter {
+            Some(filter) => *filter.indices.get(index)?,
+            None => index,
+        };
+        self.entries.get(index).copied()
+    }
+
+    pub fn item_count(&self) -> usize {
+        self.filter
+            .as_ref()
+            .map_or(self.entries.len(), |filter| filter.indices.len())
+    }
+
+    pub fn filter(&self) -> Option<&Input> {
+        self.filter.as_ref().map(|filter| &filter.input)
+    }
+
+    pub fn is_editing_filter(&self) -> bool {
+        self.filter.as_ref().is_some_and(|filter| filter.editing)
+    }
+
+    pub fn open_filter(&mut self) {
+        let selected = self.selected().map(Bookmark::code_point);
+        if let Some(filter) = self.filter.as_mut() {
+            if !filter.editing && selected.is_some() {
+                filter.selected_before_edit = selected;
+            }
+            filter.editing = true;
+        } else {
+            self.filter = Some(BookmarkFilter {
+                input: Input::default(),
+                editing: true,
+                indices: (0..self.entries.len()).collect(),
+                selected_before_edit: selected,
+            });
+        }
+    }
+
+    pub fn apply_filter(&mut self) {
+        let Some(filter) = self.filter.as_mut() else {
+            return;
+        };
+        if filter.input.value().trim_ascii().is_empty() {
+            self.close_filter();
+        } else {
+            filter.editing = false;
+        }
+    }
+
+    pub fn close_filter(&mut self) {
+        let selected = self.selected().map(Bookmark::code_point);
+        if let Some(filter) = self.filter.take() {
+            let selected = if filter.editing || selected.is_none() {
+                filter.selected_before_edit
+            } else {
+                selected
+            };
+            self.retain_selection(selected);
+        }
+    }
+
+    pub fn edit_filter(&mut self, request: InputRequest) {
+        let selected = self.selected().map(Bookmark::code_point);
+        let Some(filter) = self.filter.as_mut().filter(|filter| filter.editing) else {
+            return;
+        };
+        if !filter
+            .input
+            .handle(request)
+            .is_some_and(|change| change.value)
+        {
+            return;
+        }
+        self.rebuild_filter();
+        self.selected_index = 0;
+        self.retain_selection(selected);
+    }
+
+    fn rebuild_filter(&mut self) {
+        let Some(filter) = self.filter.as_mut() else {
+            return;
+        };
+        let query = filter.input.value().trim_ascii().to_ascii_lowercase();
+        filter.indices = self
+            .entries
+            .iter()
+            .enumerate()
+            .filter(|(_, entry)| {
+                entry
+                    .code_point
+                    .to_string()
+                    .to_ascii_lowercase()
+                    .contains(&query)
+                    || UnicodeDatabase::primary_name_or_fallback(entry.code_point)
+                        .to_ascii_lowercase()
+                        .contains(&query)
+            })
+            .map(|(index, _)| index)
+            .collect();
     }
 
     pub const fn selected_index(&self) -> usize {
@@ -140,7 +252,7 @@ impl BookmarkState {
     }
 
     pub fn visible_range(&self) -> Range<usize> {
-        self.viewport.visible_range(self.entries.len())
+        self.viewport.visible_range(self.item_count())
     }
 
     pub const fn sort(&self) -> BookmarkSort {
@@ -161,36 +273,39 @@ impl BookmarkState {
 
     fn sort_and_select(&mut self, selected: Option<CodePoint>) {
         self.sort.sort(&mut self.entries);
-        self.selected_index = self
-            .entries
-            .iter()
-            .position(|entry| Some(entry.code_point) == selected)
-            .unwrap_or(
-                self.selected_index
-                    .min(self.entries.len().saturating_sub(1)),
-            );
+        self.rebuild_filter();
+        self.retain_selection(selected);
+    }
+
+    fn retain_selection(&mut self, selected: Option<CodePoint>) {
+        self.selected_index = (0..self.item_count())
+            .find(|&index| self.item(index).map(Bookmark::code_point) == selected)
+            .unwrap_or(self.selected_index.min(self.item_count().saturating_sub(1)));
         self.viewport
-            .ensure_visible(self.selected_index, self.entries.len());
+            .ensure_visible(self.selected_index, self.item_count());
     }
 
     pub fn select(&mut self, code_point: CodePoint) {
-        if let Some(index) = self
-            .entries
-            .iter()
-            .position(|entry| entry.code_point == code_point)
+        if let Some(index) = (0..self.item_count())
+            .find(|&index| self.item(index).map(Bookmark::code_point) == Some(code_point))
         {
             self.selected_index = index;
-            self.viewport.ensure_visible(index, self.entries.len());
+            self.viewport.ensure_visible(index, self.item_count());
         }
     }
 
     pub fn resize_viewport(&mut self, height: usize) {
+        let height = if self.is_editing_filter() {
+            height.saturating_sub(2)
+        } else {
+            height
+        };
         self.viewport
-            .resize(height, self.selected_index, self.entries.len());
+            .resize(height, self.selected_index, self.item_count());
     }
 
     pub fn move_selection(&mut self, movement: BookmarkMove) {
-        let last = self.entries.len().saturating_sub(1);
+        let last = self.item_count().saturating_sub(1);
         let page = self.visible_range().len().max(1);
         self.selected_index = match movement {
             BookmarkMove::Previous => self.selected_index.saturating_sub(1),
@@ -201,7 +316,7 @@ impl BookmarkState {
             BookmarkMove::Last => last,
         };
         self.viewport
-            .ensure_visible(self.selected_index, self.entries.len());
+            .ensure_visible(self.selected_index, self.item_count());
     }
 }
 
@@ -528,5 +643,144 @@ mod tests {
                 assert_eq!(state.visible_range(), 0..entries.len());
             }
         }
+    }
+
+    #[rstest::rstest]
+    #[case("  LaTiN  ", vec![0x41, 0x42])]
+    #[case("u+2192", vec![0x2192])]
+    #[case("004", vec![0x41, 0x42])]
+    #[case("unassigned", vec![0x378])]
+    #[case("no primary name", vec![0xd800])]
+    #[case("→", vec![])]
+    #[case("not a bookmark", vec![])]
+    #[case(" \t ", vec![0x41, 0x42, 0x378, 0x2192, 0xd800])]
+    fn filter_matches_names_and_notation_without_changing_entries(
+        #[case] query: &str,
+        #[case] expected: Vec<u32>,
+    ) {
+        let mut state = filter_test_state();
+        let entries = state.entries().to_vec();
+        state.open_filter();
+        edit_filter(&mut state, query);
+        assert_eq!(filtered_values(&state), expected);
+        assert_eq!(state.entries(), entries);
+        assert!(state.contains(CodePoint::new(0x2192).unwrap()));
+        state.apply_filter();
+        assert!(!state.is_editing_filter());
+        assert_eq!(state.filter().is_none(), query.trim_ascii().is_empty());
+    }
+
+    #[test]
+    fn filtered_selection_survives_sorting_replacement_and_removal() {
+        let mut state = filter_test_state();
+        state.open_filter();
+        edit_filter(&mut state, "latin");
+        state.apply_filter();
+        state.resize_viewport(1);
+        state.move_selection(BookmarkMove::Last);
+        let selected = state.selected().unwrap();
+        assert_eq!(selected.code_point(), CodePoint::from('B'));
+        for _ in 0..4 {
+            state.switch_sort();
+            assert_eq!(state.selected(), Some(selected));
+            assert!(state.visible_range().contains(&state.selected_index()));
+        }
+        let mut entries = state.entries().to_vec();
+        entries.push(Bookmark::new(CodePoint::from('C'), Timestamp::UNIX_EPOCH));
+        state.replace(entries);
+        assert_eq!(filtered_values(&state), [0x41, 0x42, 0x43]);
+        assert_eq!(state.selected(), Some(selected));
+        state.replace(
+            state
+                .entries()
+                .iter()
+                .copied()
+                .filter(|entry| *entry != selected)
+                .collect(),
+        );
+        assert_eq!(filtered_values(&state), [0x41, 0x43]);
+        assert_eq!(state.selected().unwrap().code_point(), CodePoint::from('C'));
+        assert_eq!(state.visible_range(), 1..2);
+        state.replace(
+            state
+                .entries()
+                .iter()
+                .copied()
+                .filter(|entry| {
+                    ![CodePoint::from('A'), CodePoint::from('C')].contains(&entry.code_point())
+                })
+                .collect(),
+        );
+        assert_eq!(state.item_count(), 0);
+        assert!(state.selected().is_none());
+        assert_eq!(state.visible_range(), 0..0);
+        assert_eq!(state.filter().unwrap().value(), "latin");
+    }
+
+    #[rstest::rstest]
+    #[case(false, "latin")]
+    #[case(true, "latin")]
+    #[case(true, "no matches")]
+    #[case(true, "")]
+    fn clearing_filter_restores_the_last_list_selection(#[case] reedit: bool, #[case] query: &str) {
+        let mut state = filter_test_state();
+        state.select(CodePoint::new(0x2192).unwrap());
+        state.open_filter();
+        edit_filter(&mut state, "latin");
+        if reedit {
+            state.apply_filter();
+            state.move_selection(BookmarkMove::Last);
+            state.open_filter();
+            edit_filter(&mut state, query);
+        }
+        state.resize_viewport(3);
+        state.close_filter();
+        assert_eq!(
+            state.selected().unwrap().code_point().value(),
+            if reedit { 0x42 } else { 0x2192 }
+        );
+        assert!(state.visible_range().contains(&state.selected_index()));
+        assert!(state.filter().is_none());
+        state.open_filter();
+        assert_eq!(state.filter().unwrap().value(), "");
+    }
+
+    #[test]
+    fn filter_keeps_matching_selection_and_restores_it_after_empty_results() {
+        let mut state = filter_test_state();
+        state.select(CodePoint::from('B'));
+        state.open_filter();
+        edit_filter(&mut state, "latin");
+        assert_eq!(state.selected().unwrap().code_point(), CodePoint::from('B'));
+        edit_filter(&mut state, "no matches");
+        state.apply_filter();
+        assert!(state.selected().is_none());
+        state.open_filter();
+        assert_eq!(state.filter().unwrap().value(), "no matches");
+        state.close_filter();
+        assert_eq!(state.selected().unwrap().code_point(), CodePoint::from('B'));
+    }
+
+    fn filter_test_state() -> BookmarkState {
+        let mut state = BookmarkState::default();
+        state.replace(
+            [0x41, 0x42, 0x378, 0x2192, 0xd800]
+                .map(|value| Bookmark::new(CodePoint::new(value).unwrap(), Timestamp::UNIX_EPOCH))
+                .to_vec(),
+        );
+        state
+    }
+
+    fn edit_filter(state: &mut BookmarkState, query: &str) {
+        state.edit_filter(InputRequest::DeleteLine);
+        for character in query.chars() {
+            state.edit_filter(InputRequest::InsertChar(character));
+        }
+    }
+
+    fn filtered_values(state: &BookmarkState) -> Vec<u32> {
+        (0..state.item_count())
+            .map(|index| state.item(index).unwrap().code_point().value())
+            .collect()
     }
 }

@@ -67,6 +67,10 @@ pub enum Action {
     ResizeSearchViewport(usize),
     OpenBookmarks,
     CloseBookmarks,
+    OpenBookmarkFilter,
+    ApplyBookmarkFilter,
+    CloseBookmarkFilter,
+    EditBookmarkFilter(InputRequest),
     MoveBookmarks(BookmarkMove),
     SwitchBookmarkSort,
     ResizeBookmarksViewport(usize),
@@ -388,7 +392,10 @@ impl AppState {
                 .as_ref()
                 .and_then(SearchState::selected_result)
                 .map(|result| result.code_point()),
-            View::Bookmarks => self.bookmarks.selected().map(Bookmark::code_point),
+            View::Bookmarks if !self.bookmarks.is_editing_filter() => {
+                self.bookmarks.selected().map(Bookmark::code_point)
+            }
+            View::Bookmarks => None,
             View::Sequence => self.sequence().map(SequenceState::selected),
             View::Normalization => None,
         }
@@ -583,6 +590,100 @@ mod tests {
         assert_eq!(state.sequence().unwrap().selected_index(), 0);
         update(&mut state, Action::ToggleBookmark);
         assert!(state.take_bookmark_request().is_none());
+    }
+
+    #[test]
+    fn bookmark_filter_owns_input_and_survives_inspection_and_removal() {
+        let mut state = AppState::default();
+        state.set_bookmarks(
+            ['A', 'B', '→']
+                .map(|character| {
+                    Bookmark::new(CodePoint::from(character), jiff::Timestamp::UNIX_EPOCH)
+                })
+                .to_vec(),
+        );
+        update(&mut state, Action::OpenBookmarks);
+        update(&mut state, Action::OpenBookmarkFilter);
+        assert!(state.preview_code_point().is_none());
+        for action in [
+            Action::ToggleBookmark,
+            Action::InspectBookmark,
+            Action::CloseBookmarks,
+            Action::SwitchBookmarkSort,
+            Action::MoveBookmarks(BookmarkMove::Last),
+        ] {
+            update(&mut state, action);
+        }
+        assert!(state.take_bookmark_request().is_none());
+        assert_eq!(state.view(), View::Bookmarks);
+        assert_eq!(
+            state.bookmarks().selected().unwrap().code_point(),
+            CodePoint::from('A')
+        );
+        assert_eq!(
+            state.bookmarks().sort(),
+            crate::bookmarks::BookmarkSort::NewestFirst
+        );
+        for character in "latin".chars() {
+            update(
+                &mut state,
+                Action::EditBookmarkFilter(InputRequest::InsertChar(character)),
+            );
+        }
+        update(&mut state, Action::ToggleHelp);
+        update(
+            &mut state,
+            Action::EditBookmarkFilter(InputRequest::DeleteLine),
+        );
+        update(&mut state, Action::ApplyBookmarkFilter);
+        update(&mut state, Action::CloseBookmarkFilter);
+        assert_eq!(state.bookmarks().filter().unwrap().value(), "latin");
+        assert!(state.bookmarks().is_editing_filter());
+        update(&mut state, Action::CloseHelp);
+        update(&mut state, Action::ApplyBookmarkFilter);
+        update(&mut state, Action::MoveBookmarks(BookmarkMove::Next));
+        assert_eq!(state.preview_code_point(), Some(CodePoint::from('B')));
+        update(&mut state, Action::InspectBookmark);
+        assert_eq!(state.selected(), CodePoint::from('B'));
+        update(&mut state, Action::ReturnToBookmarks);
+        assert_eq!(state.bookmarks().filter().unwrap().value(), "latin");
+        assert_eq!(
+            state.bookmarks().selected().unwrap().code_point(),
+            CodePoint::from('B')
+        );
+        update(&mut state, Action::ToggleBookmark);
+        let request = state.take_bookmark_request().unwrap();
+        assert_eq!(request.code_point, CodePoint::from('B'));
+        assert!(!request.bookmarked);
+        let entries = state
+            .bookmarks()
+            .entries()
+            .iter()
+            .copied()
+            .filter(|entry| entry.code_point() != request.code_point)
+            .collect();
+        update(&mut state, Action::CompleteBookmark { entries, request });
+        assert_eq!(state.bookmarks().item_count(), 1);
+        assert_eq!(state.preview_code_point(), Some(CodePoint::from('A')));
+        update(&mut state, Action::OpenBookmarkFilter);
+        update(
+            &mut state,
+            Action::EditBookmarkFilter(InputRequest::DeleteLine),
+        );
+        update(
+            &mut state,
+            Action::EditBookmarkFilter(InputRequest::InsertChar('!')),
+        );
+        update(&mut state, Action::ApplyBookmarkFilter);
+        assert!(state.preview_code_point().is_none());
+        update(&mut state, Action::ToggleBookmark);
+        update(&mut state, Action::InspectBookmark);
+        assert!(state.take_bookmark_request().is_none());
+        assert_eq!(state.view(), View::Bookmarks);
+        update(&mut state, Action::CloseBookmarkFilter);
+        assert_eq!(state.preview_code_point(), Some(CodePoint::from('A')));
+        update(&mut state, Action::CloseBookmarks);
+        assert_eq!(state.selected(), CodePoint::from('A'));
     }
 
     #[test]
