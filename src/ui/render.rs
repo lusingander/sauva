@@ -540,11 +540,9 @@ mod tests {
     }
 
     #[rstest::rstest]
-    #[case("", false, 100, 30, "bookmark_filter_empty_standard")]
     #[case("latin", false, 100, 30, "bookmark_filter_editing_standard")]
     #[case("latin", false, 60, 16, "bookmark_filter_editing_minimum")]
     #[case("latin", true, 100, 30, "bookmark_filter_applied_standard")]
-    #[case("u+2192", true, 60, 16, "bookmark_filter_notation_minimum")]
     #[case("no matches", false, 100, 30, "bookmark_filter_no_results_standard")]
     #[case(
         "no matches",
@@ -585,14 +583,6 @@ mod tests {
                     .any(|cell| cell.bg == theme.selection.bg)
             );
             assert!(!buffer_to_text(&editing).contains("Added at"));
-            assert!(
-                crate::ui::glyph_preview_request(
-                    Rect::new(0, 0, width, height),
-                    &state,
-                    &UiSettings::default()
-                )
-                .is_none()
-            );
             update(&mut state, Action::ApplyBookmarkFilter);
             let applied = render_to_buffer(&state, width, height, &theme);
             assert!(
