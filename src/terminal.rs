@@ -4,9 +4,9 @@ use ratatui::{
     DefaultTerminal,
     backend::Backend,
     crossterm::{
-        ExecutableCommand, QueueableCommand,
+        SynchronizedUpdate,
         event::{self, Event},
-        terminal::{BeginSynchronizedUpdate, EndSynchronizedUpdate, window_size},
+        terminal::window_size,
     },
     layout::Rect,
 };
@@ -95,8 +95,8 @@ fn run_event_loop(
             width: size.width,
             height: size.height,
         });
-        terminal.backend_mut().queue(BeginSynchronizedUpdate)?;
-        let draw_result = (|| {
+        // Use a separate stdout handle so the closure can borrow the whole terminal.
+        io::stdout().sync_update(|_| -> io::Result<()> {
             if needs_clear {
                 // Some terminals retain parts of combining-character sequences after a differential redraw.
                 // Clear at screen boundaries so the next screen starts from empty cells without clearing during ordinary navigation.
@@ -119,13 +119,7 @@ fn run_event_loop(
                     preview_runtime.render_image(frame.buffer_mut());
                 })
                 .map(|_| ())
-        })();
-        // Release the synchronized update even when clearing or drawing fails, before reading input.
-        let end_result = terminal
-            .backend_mut()
-            .execute(EndSynchronizedUpdate)
-            .map(|_| ());
-        draw_result.and(end_result)?;
+        })??;
         needs_clear = false;
 
         if let Event::Key(key) = event::read()?
