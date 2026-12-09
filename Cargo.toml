@@ -10,7 +10,7 @@ license = "MIT"
 keywords = ["unicode", "cli", "tui", "terminal"]
 categories = ["command-line-utilities"]
 edition = "2024"
-rust-version = "1.88.0"
+rust-version = "1.89.0"
 
 exclude = ["/.github", "/docs", "/img", "/data", "/tools"]
 
