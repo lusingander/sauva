@@ -114,6 +114,9 @@ pub fn rasterize_run(
             let Some(extents) = metrics.with_extents_source_order(order).extents(id) else {
                 continue;
             };
+            if extents.width == 0.0 || extents.height == 0.0 {
+                continue;
+            }
             pixel_bounds(
                 x + extents.x_bearing * scale,
                 y - extents.y_bearing * scale,
@@ -121,9 +124,6 @@ pub fn rasterize_run(
                 extents.height * scale,
             )
         };
-        if bounds.width() == 0 || bounds.height() == 0 {
-            continue;
-        }
         plans.push(GlyphPlan {
             glyph: Glyph {
                 id: positioned.id,
@@ -392,22 +392,10 @@ fn union_bounds(bounds: impl Iterator<Item = RunBounds>) -> Option<RunBounds> {
 }
 
 fn rasterized_bounds(glyphs: &[RasterizedGlyph]) -> Option<RunBounds> {
-    glyphs.iter().fold(None, |bounds, glyph| {
-        let right = glyph.left.saturating_add(glyph.width as i32);
-        let bottom = glyph.top.saturating_add(glyph.height as i32);
-        Some(match bounds {
-            Some(current) => RunBounds {
-                left: current.left.min(glyph.left),
-                top: current.top.min(glyph.top),
-                right: current.right.max(right),
-                bottom: current.bottom.max(bottom),
-            },
-            None => RunBounds {
-                left: glyph.left,
-                top: glyph.top,
-                right,
-                bottom,
-            },
-        })
-    })
+    union_bounds(glyphs.iter().map(|glyph| RunBounds {
+        left: glyph.left,
+        top: glyph.top,
+        right: glyph.left.saturating_add(glyph.width as i32),
+        bottom: glyph.top.saturating_add(glyph.height as i32),
+    }))
 }

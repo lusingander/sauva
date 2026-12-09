@@ -139,32 +139,28 @@ impl FontCollection {
             .filter(|font| self.supports(font, character, needs_dotted_circle))
     }
 
-    pub fn with_face_data<T>(
-        &self,
-        font: &ResolvedFont,
-        operation: impl FnOnce(&[u8], u32) -> T,
-    ) -> Option<T> {
-        self.database.with_face_data(font.handle.0, operation)
-    }
-
     pub fn load(&mut self, font: &ResolvedFont) -> Option<LoadedFont> {
         if let Some((handle, loaded)) = &self.loaded
             && *handle == font.handle
         {
             return Some(loaded.clone());
         }
-        let loaded =
-            self.with_face_data(font, |data, index| LoadedFont::new(data.to_vec(), index))??;
+        let loaded = self
+            .database
+            .with_face_data(font.handle.0, |data, index| {
+                LoadedFont::new(data.to_vec(), index)
+            })??;
         // Retain only the current face: color fonts can contain large bitmap tables.
         self.loaded = Some((font.handle, loaded.clone()));
         Some(loaded)
     }
 
     fn supports(&self, font: &ResolvedFont, character: char, needs_dotted_circle: bool) -> bool {
-        self.with_face_data(font, |data, index| {
-            supports(data, index, character, needs_dotted_circle)
-        })
-        .unwrap_or(false)
+        self.database
+            .with_face_data(font.handle.0, |data, index| {
+                supports(data, index, character, needs_dotted_circle)
+            })
+            .unwrap_or(false)
     }
 }
 
