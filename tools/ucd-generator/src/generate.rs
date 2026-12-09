@@ -9,7 +9,7 @@ use crate::{
     },
 };
 
-const UNICODE_VERSION: &str = "17.0.0";
+const UNICODE_VERSION: &str = "18.0.0";
 const MAX_CODE_POINT: u32 = 0x10_ffff;
 
 pub struct GenerationSummary {
@@ -191,8 +191,14 @@ fn read(path: impl AsRef<Path>) -> Result<String, GenerationError> {
 }
 
 fn validate_unicode_version(readme: &str) -> Result<(), GenerationError> {
-    let expected = format!("for Version {UNICODE_VERSION} of the Unicode Standard.");
-    if !readme.contains("This directory contains final data files") || !readme.contains(&expected) {
+    let readme = readme.split_whitespace().collect::<Vec<_>>().join(" ");
+    let expected = [
+        format!("for Version {UNICODE_VERSION} of the Unicode Standard."),
+        format!("for version {UNICODE_VERSION} of the Unicode Character Database."),
+    ];
+    if !readme.contains("This directory contains final data files")
+        || !expected.iter().any(|version| readme.contains(version))
+    {
         return Err(GenerationError::Data(format!(
             "ReadMe.txt does not identify final Unicode {UNICODE_VERSION} data"
         )));
@@ -1551,23 +1557,42 @@ pub const DECOMPOSITIONS: &[(u32, Decomposition)] = &[
         );
     }
 
-    #[test]
-    fn requires_the_expected_final_unicode_version() {
-        assert!(
-            validate_unicode_version(
-                r#"This directory contains final data files
-for Version 17.0.0 of the Unicode Standard."#
-            )
-            .is_ok()
-        );
+    #[rstest]
+    #[case(
+        r#"This directory contains final data files
+for the Unicode Character Database, for Version {version} of the Unicode Standard."#
+    )]
+    #[case(
+        r#"This directory contains final data files for version {version} of the
+Unicode Character Database."#
+    )]
+    fn accepts_the_expected_final_unicode_version(#[case] readme: &str) {
+        assert!(validate_unicode_version(&readme.replace("{version}", UNICODE_VERSION)).is_ok());
+    }
+
+    #[rstest]
+    #[case(
+        r#"This directory contains final data files
+for the Unicode Character Database, for Version 0.0.0 of the Unicode Standard."#
+    )]
+    #[case(
+        r#"This directory contains final data files for version 0.0.0 of the
+Unicode Character Database."#
+    )]
+    #[case(
+        r#"This directory contains draft data files
+for the Unicode Character Database, for Version {version} of the Unicode Standard."#
+    )]
+    #[case(
+        r#"This directory contains draft data files for version {version} of the
+Unicode Character Database."#
+    )]
+    fn rejects_other_versions_and_nonfinal_unicode_data(#[case] readme: &str) {
         assert_eq!(
-            validate_unicode_version(
-                r#"This directory contains final data files
-for Version 18.0.0 of the Unicode Standard."#
-            )
-            .unwrap_err()
-            .to_string(),
-            "ReadMe.txt does not identify final Unicode 17.0.0 data"
+            validate_unicode_version(&readme.replace("{version}", UNICODE_VERSION))
+                .unwrap_err()
+                .to_string(),
+            format!("ReadMe.txt does not identify final Unicode {UNICODE_VERSION} data")
         );
     }
 }

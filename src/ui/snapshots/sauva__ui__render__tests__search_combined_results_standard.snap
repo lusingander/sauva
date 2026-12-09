@@ -6,7 +6,7 @@ expression: "render_to_text(&state, width, height)"
 
  Search  face                                               │ Selection
 ─────────────────────────────────────────────────────────── │  Character        龜
- Results                                       198 results  │  Code Point       U+FACE
+ Results                                       200 results  │  Code Point       U+FACE
    龜   U+FACE    CJK COMPATIBILITY IDEOGRAPH-FACE           ┃  Primary Name
    💆   U+1F486   FACE MASSAGE                               ┃    CJK COMPATIBILITY IDEOGRAPH-FACE
    😂   U+1F602   FACE WITH TEARS OF JOY                     │  Block

@@ -17,7 +17,7 @@ sauva 'Á①ﬃ'
 | NFKC | Compatibility decomposition followed by canonical composition |
 | NFKD | Compatibility decomposition |
 
-Canonical normalization handles equivalent representations, such as a precomposed accented letter and a letter followed by a combining mark. Compatibility normalization also converts characters such as circled digits and ligatures, and can remove distinctions in their original presentation. See [Unicode Normalization Forms](https://www.unicode.org/reports/tr15/) for the specification.
+Canonical normalization handles equivalent representations, such as a precomposed accented letter and a letter followed by a combining mark. Compatibility normalization also converts characters such as circled digits and ligatures, and can remove distinctions in their original presentation. See [Unicode Normalization Forms](https://www.unicode.org/reports/tr15/tr15-58.html) for the specification.
 
 Examples of individual transformations:
 

@@ -18,8 +18,8 @@ The input has three code points and two grapheme clusters. It occupies seven UTF
 ```json
 {
   "schema_version": 1,
-  "sauva_version": "0.6.0",
-  "unicode_version": "17.0.0",
+  "sauva_version": "0.8.0",
+  "unicode_version": "18.0.0",
   "text": "A\u0301\uD83D\uDE00",
   "metrics": {
     "code_points": 3,

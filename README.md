@@ -16,7 +16,7 @@ Sauva is a terminal application for searching and browsing Unicode code points. 
 - Analyze strings by code point and grapheme cluster, and compare Unicode normalization forms.
 - Customize colors, fonts, and keybindings.
 
-The bundled data is based on Unicode 17.0.0. See [Features](https://lusingander.github.io/sauva/features/) for details and screenshots.
+The bundled data is based on Unicode 18.0.0. See [Features](https://lusingander.github.io/sauva/features/) for details and screenshots.
 
 ## Documentation
 
