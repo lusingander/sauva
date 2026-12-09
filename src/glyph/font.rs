@@ -217,9 +217,7 @@ fn font_info(database: &Database, id: fontdb::ID) -> Arc<FontInfo> {
         fontdb::Style::Oblique => "Oblique",
     }
     .to_owned();
-    let version = database
-        .with_face_data(id, |data, index| font_version(data, index))
-        .flatten();
+    let version = database.with_face_data(id, font_version).flatten();
 
     Arc::new(FontInfo {
         family,
