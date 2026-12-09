@@ -28,7 +28,9 @@ Invalid `U+` notation and out-of-range code points display an error. A valid que
 
 ## Result Order
 
-Direct character or code point matches appear first. Name and alias matches follow, ordered by exact match, prefix match, and substring match. For equal match types, primary name matches precede alias matches, and code point order breaks remaining ties.
+Direct character or code point matches appear first. Name and alias matches follow, ordered by exact match, prefix match, whole-word match, and substring match. For equal match types, primary name matches precede alias matches, and code point order breaks remaining ties.
+
+Spaces, hyphens, and either end of the name count as word boundaries. For example, `CAT` ranks `CRYING CAT FACE` above `MULTIPLICATION SIGN`.
 
 A code point appears only once even if both its name and an alias match. Matching text is highlighted.
 

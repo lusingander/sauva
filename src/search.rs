@@ -25,6 +25,7 @@ pub enum SearchDirectMatchKind {
 pub enum SearchNameMatchKind {
     Exact,
     Prefix,
+    Word,
     Substring,
 }
 
@@ -347,7 +348,16 @@ fn name_match_kind(name: &str, query: &str) -> Option<SearchNameMatchKind> {
     } else if name.starts_with(query) {
         Some(SearchNameMatchKind::Prefix)
     } else if name.contains(query) {
-        Some(SearchNameMatchKind::Substring)
+        let word_match = name.match_indices([' ', '-']).any(|(index, _)| {
+            name[index + 1..]
+                .strip_prefix(query)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with([' ', '-']))
+        });
+        Some(if word_match {
+            SearchNameMatchKind::Word
+        } else {
+            SearchNameMatchKind::Substring
+        })
     } else {
         None
     }
@@ -358,6 +368,33 @@ mod tests {
     use rstest::rstest;
 
     use super::*;
+
+    #[rustfmt::skip]
+    #[rstest]
+    #[case::exact("CAT", "CAT", Some(SearchNameMatchKind::Exact))]
+    #[case::prefix_word("CAT FACE", "CAT", Some(SearchNameMatchKind::Prefix))]
+    #[case::prefix_partial_word("ARROWHEAD-SHAPED POINTER", "ARROW", Some(SearchNameMatchKind::Prefix))]
+    #[case::spaces("CRYING CAT FACE", "CAT", Some(SearchNameMatchKind::Word))]
+    #[case::hyphens("NON-BREAKING-HYPHEN", "BREAKING", Some(SearchNameMatchKind::Word))]
+    #[case::space_and_hyphen("BLACK HEART-SHAPED EYES", "HEART", Some(SearchNameMatchKind::Word))]
+    #[case::hyphen_and_space("ZERO WIDTH NON-JOINER TEST", "JOINER", Some(SearchNameMatchKind::Word))]
+    #[case::space_and_end("YI SYLLABLE CAT", "CAT", Some(SearchNameMatchKind::Word))]
+    #[case::hyphen_and_end("ZERO WIDTH NON-JOINER", "JOINER", Some(SearchNameMatchKind::Word))]
+    #[case::phrase("COMBINING RIGHTWARDS ARROW ABOVE", "RIGHTWARDS ARROW", Some(SearchNameMatchKind::Word))]
+    #[case::later_word("BOBCAT CAT FACE", "CAT", Some(SearchNameMatchKind::Word))]
+    #[case::overlapping_phrase("BOBCAT-CAT-CAT", "CAT-CAT", Some(SearchNameMatchKind::Word))]
+    #[case::within_word("MULTIPLICATION SIGN", "CAT", Some(SearchNameMatchKind::Substring))]
+    #[case::left_boundary_only("MODIFIER LETTER LEFT ARROWHEAD", "ARROW", Some(SearchNameMatchKind::Substring))]
+    #[case::right_boundary_only("BOBCAT FACE", "CAT", Some(SearchNameMatchKind::Substring))]
+    #[case::punctuation("CRYING(CAT)FACE", "CAT", Some(SearchNameMatchKind::Substring))]
+    #[case::no_match("DOG FACE", "CAT", None)]
+    fn classifies_name_matches(
+        #[case] name: &str,
+        #[case] query: &str,
+        #[case] expected: Option<SearchNameMatchKind>,
+    ) {
+        assert_eq!(name_match_kind(name, query), expected);
+    }
 
     #[rstest]
     #[case("A", 0x0041)]
@@ -572,23 +609,50 @@ mod tests {
         assert_eq!(result.preferred_alias_match(), None);
     }
 
-    #[test]
-    fn orders_name_results_by_match_quality_then_code_point() {
-        let SearchOutcome::Results {
-            name_query,
-            results,
-        } = search("rightwards arrow")
-        else {
-            panic!("expected primary name results");
-        };
+    #[rstest]
+    #[case("cat", &[
+        ("CAT", SearchNameMatchKind::Exact),
+        ("CAT FACE", SearchNameMatchKind::Prefix),
+        ("CAT FACE WITH TEARS OF JOY", SearchNameMatchKind::Prefix),
+        ("GRINNING CAT FACE WITH SMILING EYES", SearchNameMatchKind::Word),
+        ("CRYING CAT FACE", SearchNameMatchKind::Word),
+        ("FEMININE ORDINAL INDICATOR", SearchNameMatchKind::Substring),
+        ("MULTIPLICATION SIGN", SearchNameMatchKind::Substring),
+    ])]
+    #[case("line", &[
+        ("LINE SEPARATOR", SearchNameMatchKind::Prefix),
+        ("LINEAR B SYLLABLE B008 A", SearchNameMatchKind::Prefix),
+        ("LINE FEED", SearchNameMatchKind::Prefix),
+        ("LINE TABULATION", SearchNameMatchKind::Prefix),
+        ("LOW LINE", SearchNameMatchKind::Word),
+        ("DOUBLE LOW LINE", SearchNameMatchKind::Word),
+        ("NEXT LINE", SearchNameMatchKind::Word),
+        ("SYRIAC SUPRALINEAR COLON SKEWED LEFT", SearchNameMatchKind::Substring),
+    ])]
+    fn orders_results_by_exact_prefix_word_then_substring(
+        #[case] query: &str,
+        #[case] expected: &[(&str, SearchNameMatchKind)],
+    ) {
+        let outcome = search(query);
+        let actual = outcome
+            .results()
+            .iter()
+            .filter_map(|result| {
+                let (name, kind) = match result.preferred_alias_match() {
+                    Some(alias_match) => (alias_match.alias().name(), alias_match.kind()),
+                    None => (
+                        UnicodeDatabase::primary_name_or_fallback(result.code_point()),
+                        result.name_match().unwrap(),
+                    ),
+                };
+                expected
+                    .iter()
+                    .any(|&(expected_name, _)| name == expected_name)
+                    .then_some((name, kind))
+            })
+            .collect::<Vec<_>>();
 
-        assert_eq!(name_query.as_deref(), Some("RIGHTWARDS ARROW"));
-        assert_eq!(results[0].code_point().value(), 0x2192);
-        assert_eq!(results[0].name_match(), Some(SearchNameMatchKind::Exact));
-        assert!(results.windows(2).all(|pair| {
-            (pair[0].name_match().unwrap(), pair[0].code_point())
-                <= (pair[1].name_match().unwrap(), pair[1].code_point())
-        }));
+        assert_eq!(actual, expected);
     }
 
     #[test]
@@ -602,10 +666,7 @@ mod tests {
             results[0].direct_match(),
             Some(SearchDirectMatchKind::CodePointNotation)
         );
-        assert_eq!(
-            results[0].name_match(),
-            Some(SearchNameMatchKind::Substring)
-        );
+        assert_eq!(results[0].name_match(), Some(SearchNameMatchKind::Word));
         assert_eq!(
             results
                 .iter()

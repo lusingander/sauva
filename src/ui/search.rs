@@ -284,7 +284,7 @@ mod tests {
         let result = SearchResult::new_for_test(
             CodePoint::new(0xface).unwrap(),
             Some(SearchDirectMatchKind::CodePointNotation),
-            Some(SearchNameMatchKind::Substring),
+            Some(SearchNameMatchKind::Word),
             None,
         );
         let line = result_line(result, Some("FACE"), u16::MAX, false, &color_theme);
