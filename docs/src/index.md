@@ -22,7 +22,7 @@ Sauva also provides [non-interactive reports and string literals](./getting-star
 
 ## Unicode Data
 
-Sauva bundles data based on Unicode 17.0.0. Browsing and property lookup work offline, and the bundled data version is shown in the Inspector.
+Sauva bundles Unicode 18.0.0 data and uses the same version for normalization and grapheme segmentation. Browsing and property lookup work offline, and the bundled data version is shown in the Inspector.
 
 Glyphs depend on the fonts installed on your system. A character can have Unicode data even when no installed font can display it.
 

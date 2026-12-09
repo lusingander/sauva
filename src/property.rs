@@ -64,8 +64,8 @@ pub fn reference(id: InspectorFieldId) -> PropertyReference {
                 ),
             ],
             notes: "Display aids are not part of the character. Copying Character in the Inspector copies the actual scalar value, including invisible characters and combining marks.",
-            source: "Unicode 17.0 · §5.3 Unknown and Missing Characters",
-            url: "https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-5/#G7730",
+            source: "Unicode 18.0 · §5.3 Unknown and Missing Characters",
+            url: "https://www.unicode.org/versions/Unicode18.0.0/core-spec/chapter-5/#G7730",
         },
         InspectorFieldId::CodePoint => PropertyReference {
             overview: "The numeric position of this code point in the Unicode codespace.",
@@ -81,8 +81,8 @@ pub fn reference(id: InspectorFieldId) -> PropertyReference {
                 ),
             ],
             notes: "A code point is distinct from a glyph, an encoded byte sequence, and a grapheme cluster. A displayed character can contain multiple code points.",
-            source: "Unicode 17.0 · §3.4 Characters and Encoding",
-            url: "https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-3/#G2212",
+            source: "Unicode 18.0 · §3.4 Characters and Encoding",
+            url: "https://www.unicode.org/versions/Unicode18.0.0/core-spec/chapter-3/#G2212",
         },
         InspectorFieldId::PrimaryName => PropertyReference {
             overview: "The Unicode name of this character, or a fallback label supplied by Sauva when no Unicode name exists.",
@@ -99,7 +99,7 @@ pub fn reference(id: InspectorFieldId) -> PropertyReference {
             ],
             notes: "A fallback label is not a formal Unicode character name. Formal alternate names are listed in Aliases.",
             source: "UAX #44 · Name",
-            url: "https://www.unicode.org/reports/tr44/tr44-36.html#Name",
+            url: "https://www.unicode.org/reports/tr44/tr44-38.html#Name",
         },
         InspectorFieldId::Aliases => PropertyReference {
             overview: "Formal Unicode name aliases and their types.",
@@ -117,7 +117,7 @@ pub fn reference(id: InspectorFieldId) -> PropertyReference {
             ],
             notes: "Aliases are not a list of all common names or synonyms. Sauva can search these aliases.",
             source: "UAX #44 · Name_Alias",
-            url: "https://www.unicode.org/reports/tr44/tr44-36.html#Name_Alias",
+            url: "https://www.unicode.org/reports/tr44/tr44-38.html#Name_Alias",
         },
         InspectorFieldId::Plane => PropertyReference {
             overview: "One of the 17 consecutive regions of the Unicode codespace, each containing 65,536 code points.",
@@ -132,8 +132,8 @@ pub fn reference(id: InspectorFieldId) -> PropertyReference {
                 ("15..16", "Supplementary Private Use Areas."),
             ],
             notes: "A plane can contain multiple blocks and unassigned code points.",
-            source: "Unicode 17.0 · §2.8.1 Planes",
-            url: "https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-2/#G16433",
+            source: "Unicode 18.0 · §2.8.1 Planes",
+            url: "https://www.unicode.org/versions/Unicode18.0.0/core-spec/chapter-2/#G16433",
         },
         InspectorFieldId::Block => PropertyReference {
             overview: "The named Unicode block containing this code point.",
@@ -144,7 +144,7 @@ pub fn reference(id: InspectorFieldId) -> PropertyReference {
             ],
             notes: "Blocks are ranges of code points, not writing systems. A block can contain multiple scripts, and a script can span multiple blocks. Unassigned code points can still belong to a block.",
             source: "UAX #44 · Block",
-            url: "https://www.unicode.org/reports/tr44/tr44-36.html#Block",
+            url: "https://www.unicode.org/reports/tr44/tr44-38.html#Block",
         },
         InspectorFieldId::GeneralCategory => PropertyReference {
             overview: "A broad classification of a code point by its primary use. Each code point has one two-letter category.",
@@ -189,8 +189,8 @@ pub fn reference(id: InspectorFieldId) -> PropertyReference {
                 ("Cn", "Unassigned"),
             ],
             notes: "One-letter group labels are shown here for organization; the Inspector displays a two-letter value.",
-            source: "Unicode 17.0 · §4.5 General Category",
-            url: "https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-4/#G124142",
+            source: "Unicode 18.0 · §4.5 General Category",
+            url: "https://www.unicode.org/versions/Unicode18.0.0/core-spec/chapter-4/#G124142",
         },
         InspectorFieldId::Script => PropertyReference {
             overview: "The writing system associated with this code point.",
@@ -209,7 +209,7 @@ pub fn reference(id: InspectorFieldId) -> PropertyReference {
             ],
             notes: "Script does not identify a language. This is the Script property; Sauva does not show the separate Script_Extensions property here.",
             source: "UAX #44 · Script",
-            url: "https://www.unicode.org/reports/tr44/tr44-36.html#Script",
+            url: "https://www.unicode.org/reports/tr44/tr44-38.html#Script",
         },
         InspectorFieldId::Age => PropertyReference {
             overview: "The first Unicode version in which this code point was assigned or designated.",
@@ -226,7 +226,7 @@ pub fn reference(id: InspectorFieldId) -> PropertyReference {
             ],
             notes: "Unicode Version elsewhere in the Inspector identifies Sauva's bundled data. It does not describe when this code point was introduced.",
             source: "UAX #44 · §5.14 Character Age",
-            url: "https://www.unicode.org/reports/tr44/tr44-36.html#Character_Age",
+            url: "https://www.unicode.org/reports/tr44/tr44-38.html#Character_Age",
         },
         InspectorFieldId::EastAsianWidth => PropertyReference {
             overview: "A width classification used in East Asian typography and legacy encoding interoperability.",
@@ -247,7 +247,7 @@ pub fn reference(id: InspectorFieldId) -> PropertyReference {
             ],
             notes: "This property alone does not determine terminal cell width. Terminal rendering rules and the surrounding text also matter.",
             source: "UAX #11 · §4 Definitions",
-            url: "https://www.unicode.org/reports/tr11/tr11-44.html#Definitions",
+            url: "https://www.unicode.org/reports/tr11/tr11-46.html#Definitions",
         },
         InspectorFieldId::CanonicalCombiningClass => PropertyReference {
             overview: "A number used to order combining marks during Unicode normalization.",
@@ -262,8 +262,8 @@ pub fn reference(id: InspectorFieldId) -> PropertyReference {
                 ("230", "Above: A common class for marks above a base."),
             ],
             notes: "Class 0 does not mean 'not a combining mark'. The number is not an exact drawing position.",
-            source: "Unicode 17.0 · §3.11.2 Combining Classes",
-            url: "https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-3/#G50313",
+            source: "Unicode 18.0 · §3.11.2 Combining Classes",
+            url: "https://www.unicode.org/versions/Unicode18.0.0/core-spec/chapter-3/#G50313",
         },
         InspectorFieldId::BidiClass => PropertyReference {
             overview: "The directional class used by the Unicode Bidirectional Algorithm.",
@@ -299,7 +299,7 @@ pub fn reference(id: InspectorFieldId) -> PropertyReference {
             ],
             notes: "This class is input to an algorithm that also considers surrounding text. It does not by itself determine the final visual position of a character.",
             source: "UAX #9 · Bidirectional character types",
-            url: "https://www.unicode.org/reports/tr9/tr9-51.html#Bidirectional_Character_Types",
+            url: "https://www.unicode.org/reports/tr9/tr9-52.html#Bidirectional_Character_Types",
         },
         InspectorFieldId::DefaultIgnorable => PropertyReference {
             overview: "Identifies code points normally omitted from fallback display when their intended behavior is unsupported.",
@@ -312,8 +312,8 @@ pub fn reference(id: InspectorFieldId) -> PropertyReference {
                 ),
             ],
             notes: "These characters can affect surrounding text. This property is not a recommendation to delete them. Sauva may show a label to make them identifiable.",
-            source: "Unicode 17.0 · §5.21 Ignoring Characters in Processing",
-            url: "https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-5/#G40025",
+            source: "Unicode 18.0 · §5.21 Ignoring Characters in Processing",
+            url: "https://www.unicode.org/versions/Unicode18.0.0/core-spec/chapter-5/#G40025",
         },
         InspectorFieldId::UppercaseMapping => PropertyReference {
             overview: "The default full Unicode uppercase mapping of this code point.",
@@ -330,8 +330,8 @@ pub fn reference(id: InspectorFieldId) -> PropertyReference {
                 ("Example", "U+00DF (ß) maps to U+0053 U+0053 (SS)."),
             ],
             notes: "Language-specific and context-dependent rules are not applied. This is a mapping for one code point, not language-aware case conversion of a whole string.",
-            source: "Unicode 17.0 · §3.13.2 Default Case Conversion",
-            url: "https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-3/#G34078",
+            source: "Unicode 18.0 · §3.13.2 Default Case Conversion",
+            url: "https://www.unicode.org/versions/Unicode18.0.0/core-spec/chapter-3/#G34078",
         },
         InspectorFieldId::LowercaseMapping => PropertyReference {
             overview: "The default full Unicode lowercase mapping of this code point.",
@@ -348,8 +348,8 @@ pub fn reference(id: InspectorFieldId) -> PropertyReference {
                 ("Example", "U+0130 maps to U+0069 U+0307."),
             ],
             notes: "Language-specific and context-dependent rules are not applied. This is a mapping for one code point, not language-aware case conversion of a whole string.",
-            source: "Unicode 17.0 · §3.13.2 Default Case Conversion",
-            url: "https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-3/#G34078",
+            source: "Unicode 18.0 · §3.13.2 Default Case Conversion",
+            url: "https://www.unicode.org/versions/Unicode18.0.0/core-spec/chapter-3/#G34078",
         },
         InspectorFieldId::TitlecaseMapping => PropertyReference {
             overview: "The default full Unicode titlecase mapping of this code point.",
@@ -366,8 +366,8 @@ pub fn reference(id: InspectorFieldId) -> PropertyReference {
                 ("Example", "U+00DF (ß) maps to U+0053 U+0073 (Ss)."),
             ],
             notes: "Language-specific and context-dependent rules are not applied. This is a mapping for one code point, not language-aware case conversion of a whole string.",
-            source: "Unicode 17.0 · §3.13.2 Default Case Conversion",
-            url: "https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-3/#G34078",
+            source: "Unicode 18.0 · §3.13.2 Default Case Conversion",
+            url: "https://www.unicode.org/versions/Unicode18.0.0/core-spec/chapter-3/#G34078",
         },
         InspectorFieldId::CaseFolding => PropertyReference {
             overview: "The default full Unicode case-folded mapping of this code point.",
@@ -384,8 +384,8 @@ pub fn reference(id: InspectorFieldId) -> PropertyReference {
                 ("Example", "U+00DF (ß) maps to U+0073 U+0073 (ss)."),
             ],
             notes: "Language-specific and context-dependent rules are not applied. Case folding supports caseless matching; it is not the same as lowercasing.",
-            source: "Unicode 17.0 · §3.13.3 Default Case Folding",
-            url: "https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-3/#G53253",
+            source: "Unicode 18.0 · §3.13.3 Default Case Folding",
+            url: "https://www.unicode.org/versions/Unicode18.0.0/core-spec/chapter-3/#G53253",
         },
         InspectorFieldId::NumericType => PropertyReference {
             overview: "The kind of numeric value associated with this code point.",
@@ -407,7 +407,7 @@ pub fn reference(id: InspectorFieldId) -> PropertyReference {
             ],
             notes: "These values are distinct from General Category. Check Numeric Value for the exact number.",
             source: "UAX #44 · Numeric_Type",
-            url: "https://www.unicode.org/reports/tr44/tr44-36.html#Numeric_Type",
+            url: "https://www.unicode.org/reports/tr44/tr44-38.html#Numeric_Type",
         },
         InspectorFieldId::NumericValue => PropertyReference {
             overview: "The exact numeric value associated with this code point.",
@@ -425,7 +425,7 @@ pub fn reference(id: InspectorFieldId) -> PropertyReference {
             ],
             notes: "Numeric Value is not the hexadecimal code point or an encoding. Sauva preserves exact numbers and fractions instead of rounding them to floating point.",
             source: "UAX #44 · Numeric_Value",
-            url: "https://www.unicode.org/reports/tr44/tr44-36.html#Numeric_Value",
+            url: "https://www.unicode.org/reports/tr44/tr44-38.html#Numeric_Value",
         },
         InspectorFieldId::Utf8 => PropertyReference {
             overview: "The UTF-8 encoding of this Unicode scalar value, displayed as hexadecimal bytes.",
@@ -460,8 +460,8 @@ pub fn reference(id: InspectorFieldId) -> PropertyReference {
                 ),
             ],
             notes: "The displayed units do not select a byte order. UTF-16 byte order matters when those units are serialized as bytes.",
-            source: "Unicode 17.0 · §3.9.2 UTF-16",
-            url: "https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-3/#G31699",
+            source: "Unicode 18.0 · §3.9.2 UTF-16",
+            url: "https://www.unicode.org/versions/Unicode18.0.0/core-spec/chapter-3/#G31699",
         },
         InspectorFieldId::HtmlDecimal => PropertyReference {
             overview: "A decimal numeric character reference for this Unicode scalar value.",
@@ -532,8 +532,8 @@ pub fn reference(id: InspectorFieldId) -> PropertyReference {
                 ),
             ],
             notes: "This notation is not accepted unchanged by every programming language. Rust char shows Rust syntax, and HTML fields show numeric character references.",
-            source: "Unicode 17.0 · §3.4 Characters and Encoding",
-            url: "https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-3/#G2212",
+            source: "Unicode 18.0 · §3.4 Characters and Encoding",
+            url: "https://www.unicode.org/versions/Unicode18.0.0/core-spec/chapter-3/#G2212",
         },
         InspectorFieldId::DecompositionType => PropertyReference {
             overview: "Whether the decomposition mapping is canonical or compatibility-based.",
@@ -548,7 +548,7 @@ pub fn reference(id: InspectorFieldId) -> PropertyReference {
             ],
             notes: "NFC and NFD use canonical decomposition. NFKC and NFKD also use compatibility mappings. Decomposition shows the mapped code points, not a complete normalization result.",
             source: "UAX #15 · §1.2 Normalization Forms",
-            url: "https://www.unicode.org/reports/tr15/tr15-57.html#Norm_Forms",
+            url: "https://www.unicode.org/reports/tr15/tr15-58.html#Norm_Forms",
         },
         InspectorFieldId::Decomposition => PropertyReference {
             overview: "The decomposition mapping shown by Sauva for this code point.",
@@ -565,15 +565,15 @@ pub fn reference(id: InspectorFieldId) -> PropertyReference {
             ],
             notes: "A mapping can contain characters that decompose further. Normalization recursively decomposes and reorders; it may also compose. See Decomposition Type for canonical versus compatibility mappings, and Sequence's Normalization view for full results.",
             source: "UAX #15 · §1.3 Normalization Process",
-            url: "https://www.unicode.org/reports/tr15/tr15-57.html#Description_Norm",
+            url: "https://www.unicode.org/reports/tr15/tr15-58.html#Description_Norm",
         },
         InspectorFieldId::UnicodeVersion => PropertyReference {
             overview: "The version of the Unicode data bundled with this Sauva build.",
             values_heading: "Format",
-            values: &[("major.minor.update", "For example, 17.0.0.")],
+            values: &[("major.minor.update", "For example, 18.0.0.")],
             notes: "This describes the bundled data, not the terminal, font, or system Unicode support. Age is the version in which the selected code point was first assigned or designated.",
-            source: "Unicode 17.0.0",
-            url: "https://www.unicode.org/versions/Unicode17.0.0/",
+            source: "Unicode 18.0.0",
+            url: "https://www.unicode.org/versions/Unicode18.0.0/",
         },
     }
 }

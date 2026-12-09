@@ -58,4 +58,4 @@ Yes. Run `sauva --graphics off`. All text features remain available.
 
 ## Which Unicode version does Sauva use?
 
-The bundled data is based on Unicode 17.0.0. See [Unicode Data](../index.md#unicode-data) for details.
+The bundled data is based on Unicode 18.0.0. See [Unicode Data](../index.md#unicode-data) for details.

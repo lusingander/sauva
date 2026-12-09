@@ -16,7 +16,7 @@ See [Basic Usage](../getting-started/basic-usage.md#analyze-a-string) for litera
 
 ## Code Points and Grapheme Clusters
 
-A code point is one Unicode value, such as `U+0041`. A grapheme cluster groups code points into a unit that often corresponds to a user-perceived character. Sauva uses extended grapheme cluster boundaries as described in [Unicode Text Segmentation](https://www.unicode.org/reports/tr29/).
+A code point is one Unicode value, such as `U+0041`. A grapheme cluster groups code points into a unit that often corresponds to a user-perceived character. Sauva uses extended grapheme cluster boundaries as described in [Unicode Text Segmentation](https://www.unicode.org/reports/tr29/tr29-49.html).
 
 For example, the string `Á👩‍💻` contains five code points and two grapheme clusters:
 

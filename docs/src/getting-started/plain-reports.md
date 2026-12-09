@@ -48,7 +48,7 @@ Normalization
     U+0032 DIGIT TWO
 
 Data
-  Unicode Version: 17.0.0
+  Unicode Version: 18.0.0
 
 Text Analysis
   CP: 1  UTF-8 Bytes: 2  UTF-16 Units: 1  GC: 1
@@ -91,7 +91,7 @@ Normalization Forms
   NFKC  changed    2   6            3             2   "\u00C1\uD83D\uDE00"
   NFKD  unchanged  3   7            4             2   "A\u0301\uD83D\uDE00"
 
-Unicode Version: 17.0.0
+Unicode Version: 18.0.0
 ```
 
 </details>
