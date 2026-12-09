@@ -246,7 +246,6 @@ fn combining_marks_are_identified_as_contextual_previews(#[case] value: u32) {
     assert!(matches!(preview, GlyphPreview::CombiningContext(_)));
 }
 
-
 #[rstest]
 #[case(SBIX)]
 #[case(CBDT)]
@@ -331,4 +330,19 @@ fn palette_and_bitmap_colors_composite_over_the_configured_background(#[case] da
     assert_eq!(pixels[0], bg);
     assert!(pixels.contains(&[0, 127, 128, 255]));
     assert!(pixels.iter().all(|p| p[3] == 255));
+}
+
+#[test]
+fn corrupt_embedded_png_is_reported_as_a_rendering_error() {
+    let mut data = CBDT.to_vec();
+    let offset = data.windows(4).position(|bytes| bytes == b"IDAT").unwrap();
+    data[offset + 4] ^= 0xff;
+    let result = renderer(&data, GlyphPreviewSettings::default()).render(
+        CodePoint::new(0x41).unwrap(),
+        CanvasSize::new(160, 120).unwrap(),
+    );
+    assert!(matches!(
+        result,
+        Err(GlyphRenderError::FontProcessingFailed)
+    ));
 }

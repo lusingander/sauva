@@ -62,7 +62,7 @@ struct GlyphPlan {
     glyph: Glyph,
     bounds: RunBounds,
     colored: bool,
-    raw_bitmap: Option<(Arc<Pixmap>, Rect)>,
+    bitmap: Option<(Arc<Pixmap>, Rect)>,
 }
 
 pub fn rasterize_run(
@@ -86,15 +86,15 @@ pub fn rasterize_run(
         let x = positioned.x * scale;
         let y = positioned.y * scale;
         let color = face.color_glyphs().get(id).is_some();
-        let bitmap = (!color)
+        let bitmap_glyph = (!color)
             .then(|| bitmaps.glyph_for_size(Size::new(pixels_per_em), id))
             .flatten()
             // Prefer scalable outlines to embedded monochrome strikes.
             .filter(|bitmap| !matches!(bitmap.data, BitmapData::Mask(_)));
-        let mut raw_bitmap = None;
-        let bounds = if let Some(bitmap) = &bitmap {
-            let rect = bitmap_rect(bitmap, x, y, scale, pixels_per_em, apple_emoji);
-            raw_bitmap = decode_raw_bitmap(bitmap)?.map(|pixmap| (Arc::new(pixmap), rect));
+        let mut bitmap = None;
+        let bounds = if let Some(source) = &bitmap_glyph {
+            let rect = bitmap_rect(source, x, y, scale, pixels_per_em, apple_emoji);
+            bitmap = Some((Arc::new(decode_bitmap(source)?), rect));
             pixel_bounds(
                 rect.x0 as f32,
                 rect.y0 as f32,
@@ -128,7 +128,7 @@ pub fn rasterize_run(
             },
             bounds,
             colored: color || bitmap.is_some(),
-            raw_bitmap,
+            bitmap,
         });
     }
     let Some(bounds) = union_bounds(plans.iter().map(|plan| plan.bounds)) else {
@@ -163,7 +163,7 @@ pub fn rasterize_run(
             continue;
         };
         let pixels = if plan.colored {
-            let image = if a == 255 {
+            let image = if a == 255 || plan.bitmap.is_some() {
                 coverage
             } else {
                 draw_glyph(
@@ -257,25 +257,31 @@ fn bitmap_rect(
     )
 }
 
-fn decode_raw_bitmap(bitmap: &BitmapGlyph<'_>) -> Result<Option<Pixmap>, GlyphRenderError> {
-    let BitmapData::Bgra(data) = &bitmap.data else {
-        return Ok(None);
-    };
-    let width = u16::try_from(bitmap.width).map_err(|_| GlyphRenderError::FontProcessingFailed)?;
-    let height =
-        u16::try_from(bitmap.height).map_err(|_| GlyphRenderError::FontProcessingFailed)?;
-    let count = usize::from(width) * usize::from(height);
-    if count == 0 || count > MAX_CANVAS_PIXELS {
-        return Err(GlyphRenderError::FontProcessingFailed);
+fn decode_bitmap(bitmap: &BitmapGlyph<'_>) -> Result<Pixmap, GlyphRenderError> {
+    match &bitmap.data {
+        BitmapData::Png(data) => Pixmap::from_png(std::io::Cursor::new(data))
+            .map_err(|_| GlyphRenderError::FontProcessingFailed),
+        BitmapData::Bgra(data) => {
+            let width =
+                u16::try_from(bitmap.width).map_err(|_| GlyphRenderError::FontProcessingFailed)?;
+            let height =
+                u16::try_from(bitmap.height).map_err(|_| GlyphRenderError::FontProcessingFailed)?;
+            let count = usize::from(width) * usize::from(height);
+            if count == 0 || count > MAX_CANVAS_PIXELS {
+                return Err(GlyphRenderError::FontProcessingFailed);
+            }
+            let data = data
+                .get(..count * 4)
+                .ok_or(GlyphRenderError::FontProcessingFailed)?;
+            let mut pixmap = Pixmap::new(width, height);
+            for (pixel, &[b, g, r, a]) in pixmap.data_mut().iter_mut().zip(data.as_chunks::<4>().0)
+            {
+                *pixel = PremulRgba8 { r, g, b, a };
+            }
+            Ok(pixmap)
+        }
+        BitmapData::Mask(_) => Err(GlyphRenderError::FontProcessingFailed),
     }
-    let mut pixmap = Pixmap::new(width, height);
-    let data = data
-        .get(..count * 4)
-        .ok_or(GlyphRenderError::FontProcessingFailed)?;
-    for (pixel, &[b, g, r, a]) in pixmap.data_mut().iter_mut().zip(data.as_chunks::<4>().0) {
-        *pixel = PremulRgba8 { r, g, b, a };
-    }
-    Ok(Some(pixmap))
 }
 
 fn draw_glyph(
@@ -288,7 +294,7 @@ fn draw_glyph(
     let width = plan.bounds.width() as u16;
     let height = plan.bounds.height() as u16;
     let mut context = RenderContext::new(width, height);
-    if let Some((pixmap, rect)) = &plan.raw_bitmap {
+    if let Some((pixmap, rect)) = &plan.bitmap {
         context.set_transform(
             Affine::translate((
                 rect.x0 - f64::from(plan.bounds.left),
