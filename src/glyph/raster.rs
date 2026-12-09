@@ -1,13 +1,16 @@
+use std::sync::Arc;
+
 use skrifa::{
     FontRef, MetadataProvider,
-    bitmap::{BitmapFormat, BitmapGlyph, Origin},
+    bitmap::{BitmapData, BitmapFormat, BitmapGlyph, Origin},
     instance::Size,
     raw::types::GlyphId,
     string::StringId,
 };
 use vello_cpu::{
-    Glyph, Pixmap, RenderContext, Resources,
-    color::{AlphaColor, Srgb},
+    Glyph, Image, ImageSource, Pixmap, RenderContext, Resources,
+    color::{AlphaColor, PremulRgba8, Srgb},
+    kurbo::{Affine, Rect},
 };
 
 use crate::glyph::{
@@ -59,6 +62,7 @@ struct GlyphPlan {
     glyph: Glyph,
     bounds: RunBounds,
     colored: bool,
+    raw_bitmap: Option<(Arc<Pixmap>, Rect)>,
 }
 
 pub fn rasterize_run(
@@ -84,9 +88,19 @@ pub fn rasterize_run(
         let color = face.color_glyphs().get(id).is_some();
         let bitmap = (!color)
             .then(|| bitmaps.glyph_for_size(Size::new(pixels_per_em), id))
-            .flatten();
+            .flatten()
+            // Prefer scalable outlines to embedded monochrome strikes.
+            .filter(|bitmap| !matches!(bitmap.data, BitmapData::Mask(_)));
+        let mut raw_bitmap = None;
         let bounds = if let Some(bitmap) = &bitmap {
-            bitmap_bounds(bitmap, x, y, scale, pixels_per_em, apple_emoji)
+            let rect = bitmap_rect(bitmap, x, y, scale, pixels_per_em, apple_emoji);
+            raw_bitmap = decode_raw_bitmap(bitmap)?.map(|pixmap| (Arc::new(pixmap), rect));
+            pixel_bounds(
+                rect.x0 as f32,
+                rect.y0 as f32,
+                rect.width() as f32,
+                rect.height() as f32,
+            )
         } else {
             let order = if color {
                 harfrust::font::glyph::GlyphSourceOrder::COLOR
@@ -114,6 +128,7 @@ pub fn rasterize_run(
             },
             bounds,
             colored: color || bitmap.is_some(),
+            raw_bitmap,
         });
     }
     let Some(bounds) = union_bounds(plans.iter().map(|plan| plan.bounds)) else {
@@ -207,14 +222,14 @@ fn pixel_bounds(left: f32, top: f32, width: f32, height: f32) -> RunBounds {
     }
 }
 
-fn bitmap_bounds(
+fn bitmap_rect(
     bitmap: &BitmapGlyph<'_>,
     x: f32,
     y: f32,
     scale: f32,
     ppem: f32,
     apple_emoji: bool,
-) -> RunBounds {
+) -> Rect {
     let sx = ppem / bitmap.ppem_x;
     let sy = ppem / bitmap.ppem_y;
     let outer_x = if apple_emoji {
@@ -232,12 +247,35 @@ fn bitmap_bounds(
     } else {
         0.0
     };
-    pixel_bounds(
-        x + outer_x + bitmap.inner_bearing_x * sx,
-        y + outer_y + (origin_y - bitmap.inner_bearing_y) * sy,
-        bitmap.width as f32 * sx,
-        bitmap.height as f32 * sy,
+    let left = x + outer_x + bitmap.inner_bearing_x * sx;
+    let top = y + outer_y + (origin_y - bitmap.inner_bearing_y) * sy;
+    Rect::new(
+        f64::from(left),
+        f64::from(top),
+        f64::from(left + bitmap.width as f32 * sx),
+        f64::from(top + bitmap.height as f32 * sy),
     )
+}
+
+fn decode_raw_bitmap(bitmap: &BitmapGlyph<'_>) -> Result<Option<Pixmap>, GlyphRenderError> {
+    let BitmapData::Bgra(data) = &bitmap.data else {
+        return Ok(None);
+    };
+    let width = u16::try_from(bitmap.width).map_err(|_| GlyphRenderError::FontProcessingFailed)?;
+    let height =
+        u16::try_from(bitmap.height).map_err(|_| GlyphRenderError::FontProcessingFailed)?;
+    let count = usize::from(width) * usize::from(height);
+    if count == 0 || count > MAX_CANVAS_PIXELS {
+        return Err(GlyphRenderError::FontProcessingFailed);
+    }
+    let mut pixmap = Pixmap::new(width, height);
+    let data = data
+        .get(..count * 4)
+        .ok_or(GlyphRenderError::FontProcessingFailed)?;
+    for (pixel, &[b, g, r, a]) in pixmap.data_mut().iter_mut().zip(data.as_chunks::<4>().0) {
+        *pixel = PremulRgba8 { r, g, b, a };
+    }
+    Ok(Some(pixmap))
 }
 
 fn draw_glyph(
@@ -250,20 +288,42 @@ fn draw_glyph(
     let width = plan.bounds.width() as u16;
     let height = plan.bounds.height() as u16;
     let mut context = RenderContext::new(width, height);
-    context.set_paint(color);
-    context
-        .glyph_run(resources, &font.drawing)
-        .font_size(ppem)
-        .hint(true)
-        .fill_glyphs(
-            [Glyph {
-                id: plan.glyph.id,
-                x: plan.glyph.x - plan.bounds.left as f32,
-                y: plan.glyph.y - plan.bounds.top as f32,
-            }]
-            .into_iter(),
-        )
-        .map_err(|_| GlyphRenderError::FontProcessingFailed)?;
+    if let Some((pixmap, rect)) = &plan.raw_bitmap {
+        context.set_transform(
+            Affine::translate((
+                rect.x0 - f64::from(plan.bounds.left),
+                rect.y0 - f64::from(plan.bounds.top),
+            )) * Affine::scale_non_uniform(
+                rect.width() / f64::from(pixmap.width()),
+                rect.height() / f64::from(pixmap.height()),
+            ),
+        );
+        context.set_paint(Image {
+            image: ImageSource::Pixmap(Arc::clone(pixmap)),
+            sampler: Default::default(),
+        });
+        context.fill_rect(&Rect::new(
+            0.0,
+            0.0,
+            f64::from(pixmap.width()),
+            f64::from(pixmap.height()),
+        ));
+    } else {
+        context.set_paint(color);
+        context
+            .glyph_run(resources, &font.drawing)
+            .font_size(ppem)
+            .hint(true)
+            .fill_glyphs(
+                [Glyph {
+                    id: plan.glyph.id,
+                    x: plan.glyph.x - plan.bounds.left as f32,
+                    y: plan.glyph.y - plan.bounds.top as f32,
+                }]
+                .into_iter(),
+            )
+            .map_err(|_| GlyphRenderError::FontProcessingFailed)?;
+    }
     let mut pixmap = Pixmap::new(width, height);
     context.flush();
     context.render(&mut pixmap, resources);

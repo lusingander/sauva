@@ -421,9 +421,6 @@ mod tests {
             CanvasSize, CanvasSizeError, GlyphPreview, GlyphRenderer, MAX_CANVAS_DIMENSION,
             MAX_CANVAS_PIXELS, PixelBounds, blend_rgba,
             cache::GlyphCache,
-            compose_run,
-            font::fixture_font_info,
-            raster::{RasterizedGlyph, RasterizedPixels, RasterizedRun, RunBounds},
             settings::{GlyphPreviewSettings, RgbaColor},
             visible_bounds,
         },
@@ -597,35 +594,6 @@ mod tests {
         blend_rgba(&mut destination, RgbaColor::rgba(10, 20, 30, 128), 128);
 
         assert_eq!(destination, [10, 20, 30, 64]);
-    }
-
-    #[test]
-    fn composites_color_glyph_pixels_over_the_configured_background() {
-        let size = CanvasSize::new(1, 1).unwrap();
-        let run = RasterizedRun {
-            glyphs: vec![RasterizedGlyph {
-                left: 0,
-                top: 0,
-                width: 1,
-                height: 1,
-                pixels: RasterizedPixels::Color(vec![255, 0, 0, 128]),
-            }],
-            advance: 1.0,
-            bounds: RunBounds {
-                left: 0,
-                top: 0,
-                right: 1,
-                bottom: 1,
-            },
-        };
-        let settings = GlyphPreviewSettings {
-            bg: RgbaColor::rgb(0, 0, 255),
-            ..GlyphPreviewSettings::default()
-        };
-
-        let image = compose_run(size, &run, &settings, fixture_font_info()).unwrap();
-
-        assert_eq!(image.rgba(), [128, 0, 127, 255]);
     }
 
     #[test]

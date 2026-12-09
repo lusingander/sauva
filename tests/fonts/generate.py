@@ -154,7 +154,8 @@ def make_bitmap_font(kind):
     from fontTools.ttLib.tables.sbixStrike import Strike
 
     font = make_font(f"Sauva {kind}")
-    font["glyf"]["A"] = TTGlyphPen(None).glyph()
+    if kind != "cbdt-mask":
+        font["glyf"]["A"] = TTGlyphPen(None).glyph()
     if kind == "sbix":
         table = newTable("sbix")
         strike = Strike(ppem=16)
@@ -168,6 +169,8 @@ def make_bitmap_font(kind):
         if image_format == 17:
             png = bitmap_png()
             data = struct.pack(">I", len(png)) + png
+        elif kind == "cbdt-mask":
+            data = bytes([255] * 64)
         else:
             data = bytes(channel for r, g, b, a in zip(*[iter(bitmap_pixels())] * 4)
                          for channel in ((b * a + 127) // 255, (g * a + 127) // 255, (r * a + 127) // 255, a))
@@ -175,7 +178,7 @@ def make_bitmap_font(kind):
         cbdt = struct.pack(">I", 0x30000) + glyph
         line_metrics = struct.pack(">bbBbbbbbbbbb", 12, -4, 12, 1, 0, 0, -2, 0, 10, -2, 0, 0)
         bitmap_size = (struct.pack(">IIII", 56, 24, 1, 0) + line_metrics * 2
-                       + struct.pack(">HHBBBb", font.getGlyphID("A"), font.getGlyphID("A"), 16, 16, 32, 1))
+                       + struct.pack(">HHBBBb", font.getGlyphID("A"), font.getGlyphID("A"), 16, 16, 8 if kind == "cbdt-mask" else 32, 1))
         index_array = struct.pack(">HHI", font.getGlyphID("A"), font.getGlyphID("A"), 8)
         index_table = struct.pack(">HHIII", 1, image_format, 4, 0, len(glyph))
         cblc = struct.pack(">II", 0x30000, 1) + bitmap_size + index_array + index_table
@@ -196,5 +199,5 @@ if __name__ == "__main__":
     collection.save(ROOT / "collection.ttc")
     for version in [0, 1]:
         make_color_font(version).save(ROOT / f"colr{version}.ttf")
-    for kind in ["sbix", "cbdt-png", "cbdt-bgra"]:
+    for kind in ["sbix", "cbdt-png", "cbdt-bgra", "cbdt-mask"]:
         make_bitmap_font(kind).save(ROOT / f"{kind}.ttf")

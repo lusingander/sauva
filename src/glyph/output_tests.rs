@@ -21,6 +21,7 @@ const COLR0: &[u8] = include_bytes!("../../tests/fonts/colr0.ttf");
 const COLR1: &[u8] = include_bytes!("../../tests/fonts/colr1.ttf");
 const SBIX: &[u8] = include_bytes!("../../tests/fonts/sbix.ttf");
 const CBDT: &[u8] = include_bytes!("../../tests/fonts/cbdt-png.ttf");
+const BGRA: &[u8] = include_bytes!("../../tests/fonts/cbdt-bgra.ttf");
 
 fn renderer(data: &[u8], settings: GlyphPreviewSettings) -> GlyphRenderer {
     GlyphRenderer {
@@ -109,6 +110,7 @@ fn collection_render_uses_the_face_that_contains_the_dotted_circle() {
 #[case(COLR1)]
 #[case(SBIX)]
 #[case(CBDT)]
+#[case(BGRA)]
 fn rendered_pixels_survive_the_terminal_png_output_path(#[case] data: &[u8]) {
     let mut renderer = renderer(data, GlyphPreviewSettings::default());
     let size = CanvasSize::new(80, 64).unwrap();
@@ -193,6 +195,7 @@ fn fully_transparent_context_color_still_produces_an_image(#[case] data: &[u8]) 
 #[rstest]
 #[case(SBIX)]
 #[case(CBDT)]
+#[case(BGRA)]
 fn color_bitmaps_retain_their_colors_opacity_and_orientation(#[case] data: &[u8]) {
     let mut renderer = renderer(
         data,
@@ -214,4 +217,63 @@ fn color_bitmaps_retain_their_colors_opacity_and_orientation(#[case] data: &[u8]
     assert!(bounds.x > 0 && bounds.x + bounds.width < size.width());
     assert!(bounds.y > 0 && bounds.y + bounds.height < size.height());
     assert!((i32::from(bounds.width) - i32::from(bounds.height)).abs() <= 1);
+}
+
+#[test]
+fn raw_bgra_and_png_bitmaps_produce_the_same_pixels() {
+    let size = CanvasSize::new(160, 120).unwrap();
+    let png = render(
+        &mut renderer(CBDT, GlyphPreviewSettings::default()),
+        0x41,
+        size,
+    );
+    let raw = render(
+        &mut renderer(BGRA, GlyphPreviewSettings::default()),
+        0x41,
+        size,
+    );
+    assert_eq!(raw.rgba(), png.rgba());
+}
+
+#[test]
+fn embedded_monochrome_strikes_do_not_replace_scalable_outlines() {
+    let size = CanvasSize::new(160, 120).unwrap();
+    let outline = render(
+        &mut renderer(OUTLINE, GlyphPreviewSettings::default()),
+        0x41,
+        size,
+    );
+    let embedded = render(
+        &mut renderer(
+            include_bytes!("../../tests/fonts/cbdt-mask.ttf"),
+            GlyphPreviewSettings::default(),
+        ),
+        0x41,
+        size,
+    );
+    assert_eq!(embedded.rgba(), outline.rgba());
+}
+
+#[rstest]
+#[case(COLR0)]
+#[case(COLR1)]
+#[case(SBIX)]
+#[case(CBDT)]
+#[case(BGRA)]
+fn palette_and_bitmap_colors_composite_over_the_configured_background(#[case] data: &[u8]) {
+    let settings = GlyphPreviewSettings {
+        fg: RgbaColor::rgba(0, 0, 0, 0),
+        bg: RgbaColor::rgb(0, 255, 0),
+        ..GlyphPreviewSettings::default()
+    };
+    let bg = settings.bg.channels();
+    let image = render(
+        &mut renderer(data, settings),
+        0x41,
+        CanvasSize::new(160, 120).unwrap(),
+    );
+    let pixels = image.rgba().as_chunks::<4>().0;
+    assert_eq!(pixels[0], bg);
+    assert!(pixels.contains(&[0, 127, 128, 255]));
+    assert!(pixels.iter().all(|p| p[3] == 255));
 }
