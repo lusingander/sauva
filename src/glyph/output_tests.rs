@@ -392,3 +392,22 @@ fn sbix_references_reuse_bitmap_pixels_and_cycles_do_not_render() {
         .unwrap();
     assert_eq!(cycle, GlyphPreview::Blank);
 }
+
+#[rstest]
+#[case(10, [0, 255, 0, 255])]
+#[case(40, [255, 0, 0, 255])]
+fn selects_a_bitmap_strike_that_contains_the_character(
+    #[case] canvas: u16,
+    #[case] expected_color: [u8; 4],
+) {
+    let mut renderer = renderer(
+        include_bytes!("../../tests/fonts/sbix-dupe.ttf"),
+        GlyphPreviewSettings::default(),
+    );
+    let image = render(
+        &mut renderer,
+        0x41,
+        CanvasSize::new(canvas, canvas).unwrap(),
+    );
+    assert!(image.rgba().as_chunks::<4>().0.contains(&expected_color));
+}

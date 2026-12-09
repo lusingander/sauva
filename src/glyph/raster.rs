@@ -1,15 +1,10 @@
 use std::sync::Arc;
 
-use skrifa::{
-    FontRef, MetadataProvider,
-    bitmap::{BitmapData, BitmapFormat, BitmapGlyph, Origin},
-    instance::{LocationRef, Size},
-    raw::{
-        TableProvider,
-        types::{GlyphId, Tag},
-    },
-    string::StringId,
+use harfrust::font::glyph::{
+    GlyphSourceOrder,
+    bitmap::{BitmapGlyph, BitmapSource, Origin, Pixels},
 };
+use skrifa::{FontRef, MetadataProvider, string::StringId};
 use vello_cpu::{
     Glyph, Image, ImageSource, Pixmap, RenderContext, Resources,
     color::{AlphaColor, PremulRgba8, Srgb},
@@ -77,27 +72,29 @@ pub fn rasterize_run(
     let face = FontRef::from_index(&font.data, font.index)
         .map_err(|_| GlyphRenderError::FontProcessingFailed)?;
     let scale = pixels_per_em / shaped.units_per_em;
-    let bitmaps = face.bitmap_strikes();
-    let apple_emoji = bitmaps.format() == Some(BitmapFormat::Sbix)
+    let bitmaps = font
+        .shaping
+        .bitmap_strikes_with(GlyphSourceOrder::COLOR_BITMAPS);
+    let apple_emoji = bitmaps.source() == Some(BitmapSource::Sbix)
         && face
             .localized_strings(StringId::POSTSCRIPT_NAME)
             .any(|name| name.chars().eq("AppleColorEmoji".chars()));
     let metrics = font.shaping.glyph_metrics();
     let mut plans = Vec::new();
     for positioned in &shaped.glyphs {
-        let id = GlyphId::new(positioned.id);
+        let id = harfrust::GlyphId::new(positioned.id);
         let x = positioned.x * scale;
         let y = positioned.y * scale;
         let color = face.color_glyphs().get(id).is_some();
         let bitmap_glyph = (!color)
-            .then(|| bitmap_for_size(&face, pixels_per_em, id))
+            .then(|| bitmaps.select_bitmap(id, Some(pixels_per_em)))
             .flatten()
             // Prefer scalable outlines to embedded monochrome strikes.
-            .filter(|bitmap| !matches!(bitmap.data, BitmapData::Mask(_)));
+            .filter(|bitmap| !matches!(bitmap.pixels(), Pixels::Mask(_)));
         let mut bitmap = None;
-        let bounds = if let Some(source) = &bitmap_glyph {
-            let rect = bitmap_rect(source, x, y, scale, pixels_per_em, apple_emoji);
-            bitmap = Some((source.clone(), rect));
+        let bounds = if let Some(source) = bitmap_glyph {
+            let rect = bitmap_rect(&source, x, y, scale, pixels_per_em, apple_emoji);
+            bitmap = Some((source, rect));
             pixel_bounds(
                 rect.x0 as f32,
                 rect.y0 as f32,
@@ -106,9 +103,9 @@ pub fn rasterize_run(
             )
         } else {
             let order = if color {
-                harfrust::font::glyph::GlyphSourceOrder::COLOR
+                GlyphSourceOrder::COLOR
             } else {
-                harfrust::font::glyph::GlyphSourceOrder::OUTLINES
+                GlyphSourceOrder::OUTLINES
             };
             let Some(extents) = metrics.with_extents_source_order(order).extents(id) else {
                 continue;
@@ -227,60 +224,6 @@ fn pixel_bounds(left: f32, top: f32, width: f32, height: f32) -> RunBounds {
     }
 }
 
-fn bitmap_for_size<'a>(font: &FontRef<'a>, ppem: f32, id: GlyphId) -> Option<BitmapGlyph<'a>> {
-    let bitmaps = font.bitmap_strikes();
-    if bitmaps.format() != Some(BitmapFormat::Sbix) {
-        return bitmaps.glyph_for_size(Size::new(ppem), id);
-    }
-    let sbix = font.sbix().ok()?;
-    bitmaps
-        .iter()
-        .enumerate()
-        .filter_map(|(index, strike)| {
-            strike.get(id).or_else(|| {
-                // Skrifa currently reads PNG entries only. Preserve sbix's single
-                // reference form without following chains or cycles.
-                let raw = sbix.strikes().get(index).ok()?;
-                let glyph = raw.glyph_data(id).ok()??;
-                if glyph.graphic_type() != Tag::new(b"dupe") {
-                    return None;
-                }
-                let target = u16::from_be_bytes(glyph.data().get(..2)?.try_into().ok()?);
-                let mut bitmap = strike.get(GlyphId::new(u32::from(target)))?;
-                let metrics = font.glyph_metrics(Size::unscaled(), LocationRef::default());
-                let outline = font
-                    .loca(None)
-                    .ok()
-                    .and_then(|loca| loca.get(id, &font.glyf().ok()?)?.into_glyph())
-                    .filter(|glyph| glyph.number_of_contours() != 0);
-                let (bearing_x, bearing_y) = outline
-                    .map(|glyph| {
-                        (
-                            metrics.left_side_bearing(id).unwrap_or_default(),
-                            f32::from(glyph.y_min()),
-                        )
-                    })
-                    .unwrap_or_default();
-                bitmap.bearing_x = bearing_x;
-                bitmap.bearing_y = bearing_y;
-                Some(bitmap)
-            })
-        })
-        .fold(None, |best: Option<BitmapGlyph<'a>>, candidate| {
-            let Some(current) = best else {
-                return Some(candidate);
-            };
-            let size = candidate.ppem_y;
-            if (size >= ppem && size < current.ppem_y)
-                || (current.ppem_y < ppem && size > current.ppem_y)
-            {
-                Some(candidate)
-            } else {
-                Some(current)
-            }
-        })
-}
-
 fn bitmap_rect(
     bitmap: &BitmapGlyph<'_>,
     x: f32,
@@ -289,47 +232,48 @@ fn bitmap_rect(
     ppem: f32,
     apple_emoji: bool,
 ) -> Rect {
-    let sx = ppem / bitmap.ppem_x;
-    let sy = ppem / bitmap.ppem_y;
+    let sx = ppem / f32::from(bitmap.ppem_x());
+    let sy = ppem / f32::from(bitmap.ppem_y());
     let outer_x = if apple_emoji {
         0.0
     } else {
-        bitmap.bearing_x * scale
+        bitmap.x_bearing() as f32 * scale
     };
     let outer_y = if apple_emoji {
         ppem / 8.0
     } else {
-        -bitmap.bearing_y * scale
+        -bitmap.y_bearing() as f32 * scale
     };
-    let origin_y = if bitmap.placement_origin == Origin::BottomLeft {
-        -(bitmap.height as f32)
+    let origin_y = if bitmap.origin() == Origin::BottomLeft {
+        -(bitmap.height() as f32)
     } else {
         0.0
     };
-    let left = x + outer_x + bitmap.inner_bearing_x * sx;
-    let top = y + outer_y + (origin_y - bitmap.inner_bearing_y) * sy;
+    let left = x + outer_x + bitmap.inner_x_bearing() as f32 * sx;
+    let top = y + outer_y + (origin_y - bitmap.inner_y_bearing() as f32) * sy;
     Rect::new(
         f64::from(left),
         f64::from(top),
-        f64::from(left + bitmap.width as f32 * sx),
-        f64::from(top + bitmap.height as f32 * sy),
+        f64::from(left + bitmap.width() as f32 * sx),
+        f64::from(top + bitmap.height() as f32 * sy),
     )
 }
 
 fn decode_bitmap(bitmap: &BitmapGlyph<'_>) -> Result<Pixmap, GlyphRenderError> {
-    match &bitmap.data {
-        BitmapData::Png(data) => Pixmap::from_png(std::io::Cursor::new(data))
+    match bitmap.pixels() {
+        Pixels::Png(data) => Pixmap::from_png(std::io::Cursor::new(data))
             .map_err(|_| GlyphRenderError::FontProcessingFailed),
-        BitmapData::Bgra(data) => {
-            let width =
-                u16::try_from(bitmap.width).map_err(|_| GlyphRenderError::FontProcessingFailed)?;
-            let height =
-                u16::try_from(bitmap.height).map_err(|_| GlyphRenderError::FontProcessingFailed)?;
+        Pixels::Bgra(data) => {
+            let width = u16::try_from(bitmap.width())
+                .map_err(|_| GlyphRenderError::FontProcessingFailed)?;
+            let height = u16::try_from(bitmap.height())
+                .map_err(|_| GlyphRenderError::FontProcessingFailed)?;
             let count = usize::from(width) * usize::from(height);
             if count == 0 || count > MAX_CANVAS_PIXELS {
                 return Err(GlyphRenderError::FontProcessingFailed);
             }
             let data = data
+                .data()
                 .get(..count * 4)
                 .ok_or(GlyphRenderError::FontProcessingFailed)?;
             let mut pixmap = Pixmap::new(width, height);
@@ -339,7 +283,7 @@ fn decode_bitmap(bitmap: &BitmapGlyph<'_>) -> Result<Pixmap, GlyphRenderError> {
             }
             Ok(pixmap)
         }
-        BitmapData::Mask(_) => Err(GlyphRenderError::FontProcessingFailed),
+        Pixels::Mask(_) => Err(GlyphRenderError::FontProcessingFailed),
     }
 }
 

@@ -137,14 +137,14 @@ def bitmap_pixels():
                  for channel in ((255, 0, 0, 255) if x < 4 else (0, 0, 255, 128)))
 
 
-def bitmap_png():
+def bitmap_png(pixels=None):
     import struct
     import zlib
 
     def chunk(tag, data):
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
 
-    pixels = bitmap_pixels()
+    pixels = bitmap_pixels() if pixels is None else pixels
     rows = b"".join(b"\0" + pixels[y * 32:(y + 1) * 32] for y in range(8))
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 8, 8, 8, 6, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
@@ -171,6 +171,12 @@ def make_bitmap_font(kind):
             strike.glyphs["overhang"] = Glyph(glyphName="overhang", referenceGlyphName="A", graphicType="dupe")
             strike.glyphs["wide"] = Glyph(glyphName="wide", referenceGlyphName="wide", graphicType="dupe")
         table.strikes = {16: strike}
+        if kind == "sbix-dupe":
+            small = Strike(ppem=8)
+            small.glyphs["A"] = Glyph(glyphName="A", graphicType="png ", imageData=bitmap_png(bytes([0, 255, 0, 255] * 64)))
+            large = Strike(ppem=32)
+            large.glyphs["seal"] = Glyph(glyphName="seal", graphicType="png ", imageData=bitmap_png())
+            table.strikes.update({8: small, 32: large})
         font["sbix"] = table
     else:
         # One small-metrics bitmap, selected by a format-1 CBLC index subtable.
