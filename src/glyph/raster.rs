@@ -182,11 +182,10 @@ pub fn rasterize_run(
                     .flat_map(|pixel| {
                         let alpha = u32::from(pixel.a);
                         let straight = |channel: u8| {
-                            if alpha == 0 {
-                                0
-                            } else {
-                                ((u32::from(channel) * 255 + alpha / 2) / alpha).min(255) as u8
-                            }
+                            (u32::from(channel) * 255 + alpha / 2)
+                                .checked_div(alpha)
+                                .unwrap_or_default()
+                                .min(255) as u8
                         };
                         [
                             straight(pixel.r),
