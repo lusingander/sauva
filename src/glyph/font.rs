@@ -250,19 +250,20 @@ mod tests {
     use crate::glyph::{font::FontCollection, settings::GlyphPreviewSettings};
 
     #[rstest]
-    #[case(include_bytes!("../../tests/fonts/outline.ttf"), 0, true)]
-    #[case(include_bytes!("../../tests/fonts/collection.ttc"), 0, false)]
-    #[case(include_bytes!("../../tests/fonts/collection.ttc"), 1, true)]
+    #[case(include_bytes!("../../tests/fonts/outline.ttf"), 0, true, "Version 1.250")]
+    #[case(include_bytes!("../../tests/fonts/collection.ttc"), 0, false, "Version 2.500")]
+    #[case(include_bytes!("../../tests/fonts/collection.ttc"), 1, true, "Version 1.250")]
     fn reads_character_coverage_and_version_for_the_selected_face(
         #[case] data: &[u8],
         #[case] index: u32,
         #[case] dotted_circle: bool,
+        #[case] version: &str,
     ) {
         assert!(supports(data, index, 'A', false));
         assert!(supports(data, index, '\u{3d000}', false));
         assert!(!supports(data, index, '\u{10ffff}', false));
         assert_eq!(supports(data, index, '\u{301}', true), dotted_circle);
-        assert_eq!(font_version(data, index).as_deref(), Some("Version 1.250"));
+        assert_eq!(font_version(data, index).as_deref(), Some(version));
     }
 
     #[rstest]

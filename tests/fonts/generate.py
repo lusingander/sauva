@@ -19,7 +19,7 @@ def polygon(*points):
     return pen.glyph()
 
 
-def make_font(family="Sauva Outline", dotted_circle=True):
+def make_font(family="Sauva Outline", dotted_circle=True, version="Version 1.250"):
     empty = TTGlyphPen(None).glyph()
     glyphs = {
         ".notdef": polygon((50, 0), (550, 0), (550, 700), (50, 700)),
@@ -31,6 +31,7 @@ def make_font(family="Sauva Outline", dotted_circle=True):
         "garay": polygon((0, 0), (100, 0), (100, 700), (0, 700)),
         "garay.alt": polygon((0, 0), (500, 0), (500, 700), (0, 700)),
         "seal": polygon((0, 0), (700, 0), (700, 700), (0, 700)),
+        "spacingmark": polygon((50, 0), (150, 0), (150, 700), (50, 700)),
     }
     if dotted_circle:
         pen = TTGlyphPen(None)
@@ -44,7 +45,8 @@ def make_font(family="Sauva Outline", dotted_circle=True):
 
     cmap = {
         0x20: "space", 0xAD: "A", 0x200D: "A", 0x41: "A", 0x42: "overhang", 0x57: "wide",
-        0x301: "acute", 0x5B0: "acute", 0x10D50: "garay", 0x1E4EC: "acute", 0x3D000: "seal",
+        0x301: "acute", 0x5B0: "acute", 0x903: "spacingmark", 0x20DD: "acute",
+        0x10D50: "garay", 0x1E4EC: "acute", 0x3D000: "seal",
     }
     if dotted_circle:
         cmap[0x25CC] = "dottedcircle"
@@ -53,11 +55,12 @@ def make_font(family="Sauva Outline", dotted_circle=True):
     builder.setupGlyphOrder(list(glyphs))
     builder.setupCharacterMap(cmap)
     builder.setupGlyf(glyphs)
-    builder.setupHorizontalMetrics({name: (0 if name == "acute" else 6000 if name == "wide" else 600, glyph.xMin if glyph.numberOfContours else 0) for name, glyph in glyphs.items()})
+    advances = {"acute": 0, "wide": 6000, "spacingmark": 200}
+    builder.setupHorizontalMetrics({name: (advances.get(name, 600), glyph.xMin if glyph.numberOfContours else 0) for name, glyph in glyphs.items()})
     builder.setupHorizontalHeader(ascent=950, descent=-250)
     builder.setupNameTable({
         "familyName": family, "styleName": "Regular", "uniqueFontIdentifier": family,
-        "fullName": family, "psName": family.replace(" ", ""), "version": "Version 1.250",
+        "fullName": family, "psName": family.replace(" ", ""), "version": version,
     })
     builder.setupOS2(sTypoAscender=950, sTypoDescender=-250, usWinAscent=950, usWinDescent=250)
     builder.setupPost()
@@ -80,8 +83,6 @@ def make_font(family="Sauva Outline", dotted_circle=True):
     """
     addOpenTypeFeaturesFromString(font, features)
     return font
-
-
 
 
 def make_color_font(version):
@@ -126,6 +127,10 @@ def make_color_font(version):
                      "SourcePaint": paint("color.right", 0),
                      "BackdropPaint": paint("color.right", 0xFFFF),
                      "CompositeMode": CompositeMode.SRC_OUT},
+            "space": {"Format": PaintFormat.PaintComposite,
+                      "SourcePaint": paint("color.right", 0),
+                      "BackdropPaint": paint("color.right", 0xFFFF),
+                      "CompositeMode": CompositeMode.CLEAR},
         }
     font["COLR"] = buildCOLR(colors, version=version, glyphMap=font.getReverseGlyphMap())
     return font
@@ -229,8 +234,11 @@ if __name__ == "__main__":
     last_resort["head"].flags |= 1 << 14
     last_resort.save(ROOT / "last-resort.ttf")
     collection = TTCollection()
-    collection.fonts = [make_font("Sauva Partial", False), make_font()]
+    collection.fonts = [make_font("Sauva Partial", False, "Version 2.500"), make_font()]
     collection.save(ROOT / "collection.ttc")
+    unpositioned = make_font("Sauva Unpositioned")
+    del unpositioned["GPOS"]
+    unpositioned.save(ROOT / "unpositioned.ttf")
     for version in [0, 1]:
         make_color_font(version).save(ROOT / f"colr{version}.ttf")
     for kind in ["sbix", "sbix-dupe", "cbdt-png", "cbdt-bgra", "cbdt-mask", "cbdt-mismatch"]:

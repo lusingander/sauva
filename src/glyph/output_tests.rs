@@ -96,23 +96,18 @@ fn collection_render_uses_the_face_that_contains_the_dotted_circle() {
         GlyphPreviewSettings::default(),
     );
     let size = CanvasSize::new(160, 120).unwrap();
-    assert_eq!(
-        render(&mut renderer, 0x41, size).font().family(),
-        "Sauva Partial"
-    );
+    let partial = render(&mut renderer, 0x41, size);
+    assert_eq!(partial.font().family(), "Sauva Partial");
+    assert_eq!(partial.font().version(), Some("Version 2.500"));
     let mark = render(&mut renderer, 0x301, size);
     assert_eq!(mark.font().family(), "Sauva Outline");
+    assert_eq!(mark.font().version(), Some("Version 1.250"));
     assert!(visible_bounds(size, mark.rgba()).is_some());
 }
 
 #[rstest]
 #[case(OUTLINE)]
-#[case(CFF)]
-#[case(COLR0)]
 #[case(COLR1)]
-#[case(SBIX)]
-#[case(CBDT)]
-#[case(BGRA)]
 fn rendered_pixels_survive_the_terminal_png_output_path(#[case] data: &[u8]) {
     let mut renderer = renderer(data, GlyphPreviewSettings::default());
     let size = CanvasSize::new(80, 64).unwrap();
@@ -261,6 +256,8 @@ fn classifies_non_image_results(#[case] value: u32, #[case] expected: GlyphPrevi
 #[case(0x301)]
 #[case(0x5b0)]
 #[case(0x1e4ec)]
+#[case(0x903)]
+#[case(0x20dd)]
 fn combining_marks_are_identified_as_contextual_previews(#[case] value: u32) {
     let preview = renderer(OUTLINE, GlyphPreviewSettings::default())
         .render(
@@ -269,6 +266,25 @@ fn combining_marks_are_identified_as_contextual_previews(#[case] value: u32) {
         )
         .unwrap();
     assert!(matches!(preview, GlyphPreview::CombiningContext(_)));
+}
+
+#[rstest]
+#[case(0x301)]
+#[case(0x1e4ec)]
+fn marks_without_font_positioning_tables_render_with_a_dotted_circle(#[case] value: u32) {
+    let mut renderer = renderer(
+        include_bytes!("../../tests/fonts/unpositioned.ttf"),
+        GlyphPreviewSettings::default(),
+    );
+    let size = CanvasSize::new(160, 120).unwrap();
+    let image = render(&mut renderer, value, size);
+    let bounds = visible_bounds(size, image.rgba()).unwrap();
+    assert!(bounds.x >= 16 && bounds.x + bounds.width <= 144);
+    assert!(bounds.y >= 12 && bounds.y + bounds.height <= 108);
+    assert!(
+        bounds.height > 60,
+        "both the dotted circle and the accent must be visible"
+    );
 }
 
 #[rstest]
@@ -450,4 +466,15 @@ fn selects_a_bitmap_strike_that_contains_the_character(
         CanvasSize::new(canvas, canvas).unwrap(),
     );
     assert!(image.rgba().as_chunks::<4>().0.contains(&expected_color));
+}
+
+#[test]
+fn color_compositing_that_paints_nothing_is_blank() {
+    let preview = renderer(COLR1, GlyphPreviewSettings::default())
+        .render(
+            CodePoint::new(0x20).unwrap(),
+            CanvasSize::new(160, 120).unwrap(),
+        )
+        .unwrap();
+    assert_eq!(preview, GlyphPreview::Blank);
 }

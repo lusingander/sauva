@@ -144,11 +144,13 @@ mod tests {
     }
 
     #[rstest]
-    #[case(0x301)]
-    #[case(0x5b0)]
-    #[case(0x1e4ec)]
-    fn positions_marks_over_one_dotted_circle(#[case] value: u32) {
-        let font = font();
+    #[case(include_bytes!("../../tests/fonts/outline.ttf"), 0x301)]
+    #[case(include_bytes!("../../tests/fonts/outline.ttf"), 0x5b0)]
+    #[case(include_bytes!("../../tests/fonts/outline.ttf"), 0x1e4ec)]
+    #[case(include_bytes!("../../tests/fonts/unpositioned.ttf"), 0x301)]
+    #[case(include_bytes!("../../tests/fonts/unpositioned.ttf"), 0x5b0)]
+    fn positions_marks_over_one_dotted_circle(#[case] data: &'static [u8], #[case] value: u32) {
+        let font = harfrust::Font::new(data, 0).unwrap();
         let run = GlyphShaper::default()
             .shape(&font, point(value), true)
             .unwrap();
