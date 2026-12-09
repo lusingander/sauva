@@ -4,7 +4,7 @@ expression: "render_to_text(&state, width, height)"
 ---
  sauva / Browse / Blocks
 
- Blocks                                         346 blocks
+ Blocks                                         353 blocks
    002C00–002C5F  Glagolitic
    002C60–002C7F  Latin Extended-C
    002C80–002CFF  Coptic                                  ┃

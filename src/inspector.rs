@@ -1176,7 +1176,7 @@ mod tests {
         assert_eq!(details.script(), "Latin");
         assert_eq!(details.age(), "1.1");
         assert!(!details.is_default_ignorable());
-        assert_eq!(details.unicode_version(), "17.0.0");
+        assert_eq!(details.unicode_version(), "18.0.0");
     }
 
     #[test]

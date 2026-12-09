@@ -9,7 +9,7 @@ use crate::{
     },
 };
 
-const UNICODE_VERSION: &str = "17.0.0";
+const UNICODE_VERSION: &str = "18.0.0";
 const MAX_CODE_POINT: u32 = 0x10_ffff;
 
 pub struct GenerationSummary {

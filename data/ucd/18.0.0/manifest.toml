@@ -1,0 +1,113 @@
+schema_version = 1
+unicode_version = "18.0.0"
+retrieved_on = "2026-12-09"
+license = "Unicode-3.0"
+license_file = "../UNICODE-LICENSE.txt"
+
+[[files]]
+path = "ReadMe.txt"
+source = "https://www.unicode.org/Public/18.0.0/ucd/ReadMe.txt"
+sha256 = "b0ea442f29dee90584aacd3665a6e1ce87ffc917a4d31f34e1916d2d6f7f9205"
+size = 729
+
+[[files]]
+path = "DerivedName.txt"
+source = "https://www.unicode.org/Public/18.0.0/ucd/extracted/DerivedName.txt"
+sha256 = "ac6cf808ea4ee29323031d5ba9449de13da51398a3f5ce401546d8fceb976df7"
+size = 1931286
+
+[[files]]
+path = "DerivedGeneralCategory.txt"
+source = "https://www.unicode.org/Public/18.0.0/ucd/extracted/DerivedGeneralCategory.txt"
+sha256 = "d6b151d2d40ee9b1876d26f417980f45ffae47b6055ccf7203cb31f07a030f94"
+size = 282143
+
+[[files]]
+path = "Blocks.txt"
+source = "https://www.unicode.org/Public/18.0.0/ucd/Blocks.txt"
+sha256 = "a58f8d322f3c5e254f9f97b1cbf76a454a7e02de6ac35619a5e4f27aaabfd553"
+size = 11906
+
+[[files]]
+path = "Scripts.txt"
+source = "https://www.unicode.org/Public/18.0.0/ucd/Scripts.txt"
+sha256 = "0071fd81b6aeae25f6e8bce8efec3066a6476a91b49bdb2f52dc76e817862a6a"
+size = 196089
+
+[[files]]
+path = "DerivedAge.txt"
+source = "https://www.unicode.org/Public/18.0.0/ucd/DerivedAge.txt"
+sha256 = "58b04334e3a31f9612694bbc3f6bff4a302b7d424565bca9c47e30aa74f8dbac"
+size = 142568
+
+[[files]]
+path = "DerivedCoreProperties.txt"
+source = "https://www.unicode.org/Public/18.0.0/ucd/DerivedCoreProperties.txt"
+sha256 = "09c928886a178fcafd93c29e4bd59073a058e5a100b716d425cb563ab50f68c9"
+size = 1159889
+
+[[files]]
+path = "NameAliases.txt"
+source = "https://www.unicode.org/Public/18.0.0/ucd/NameAliases.txt"
+sha256 = "3d5cf5e468901b080cd99adf2230061b748083705fe633db43ac8b73ec7a13da"
+size = 16714
+
+[[files]]
+path = "EastAsianWidth.txt"
+source = "https://www.unicode.org/Public/18.0.0/ucd/EastAsianWidth.txt"
+sha256 = "a0cf29eacd00cfcaec4381c6b7c281685f18dbb4e7ff82b4076ccb342ca839aa"
+size = 204705
+
+[[files]]
+path = "DerivedCombiningClass.txt"
+source = "https://www.unicode.org/Public/18.0.0/ucd/extracted/DerivedCombiningClass.txt"
+sha256 = "ef6b2611cfb660dba3f6b458b9eb4b05f44ed2417302ee7749d7f0f348793121"
+size = 186280
+
+[[files]]
+path = "DerivedBidiClass.txt"
+source = "https://www.unicode.org/Public/18.0.0/ucd/extracted/DerivedBidiClass.txt"
+sha256 = "d9e23222522551348ea1ccfbb4f62efbf98982afb95840f8959c08ed992c5607"
+size = 176412
+
+[[files]]
+path = "UnicodeData.txt"
+source = "https://www.unicode.org/Public/18.0.0/ucd/UnicodeData.txt"
+sha256 = "0736451de439ae7baf1425136617da495e09ee5afbe6e394374db7009ea08950"
+size = 2243593
+
+[[files]]
+path = "PropertyValueAliases.txt"
+source = "https://www.unicode.org/Public/18.0.0/ucd/PropertyValueAliases.txt"
+sha256 = "06c4c8eaf7b0bf34abe73b113da1215bd784ac254d4c223600b90267caa4bbbd"
+size = 83536
+
+[[files]]
+path = "../UNICODE-LICENSE.txt"
+source = "https://www.unicode.org/license.txt"
+sha256 = "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96"
+size = 1995
+
+[[files]]
+path = "DerivedNumericType.txt"
+source = "https://www.unicode.org/Public/18.0.0/ucd/extracted/DerivedNumericType.txt"
+sha256 = "3dade4d96bd00d71b10022bf70b370090f3ca947f977ad4dc2854e06c4d074f6"
+size = 22001
+
+[[files]]
+path = "DerivedNumericValues.txt"
+source = "https://www.unicode.org/Public/18.0.0/ucd/extracted/DerivedNumericValues.txt"
+sha256 = "c84f084f83ec6852e1db6e7ef15f340a3af2df8cf0c386ac0d076c2cebd189e6"
+size = 161854
+
+[[files]]
+path = "SpecialCasing.txt"
+source = "https://www.unicode.org/Public/18.0.0/ucd/SpecialCasing.txt"
+sha256 = "8538dea57c184f1ef3783885ea79677b10f6efa06423717157e63712f14d1ad2"
+size = 17422
+
+[[files]]
+path = "CaseFolding.txt"
+source = "https://www.unicode.org/Public/18.0.0/ucd/CaseFolding.txt"
+sha256 = "a004797658a457bec4dc11683e39f69249ea3b595b752dbea6721c4c9f587b0d"
+size = 88776

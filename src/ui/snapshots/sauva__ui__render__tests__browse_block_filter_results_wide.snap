@@ -6,13 +6,13 @@ expression: "render_to_text(&state, width, height)"
 
  Filter  arrows                                                                                     │ Selection
 ─────────────────────────────────────────────────────────────────────────────────────────────────── │  No block selected
- Blocks                                                                             5 / 346 blocks  │
+ Blocks                                                                             6 / 353 blocks  │
    002190–0021FF  Arrows                                                                            │
    0027F0–0027FF  Supplemental Arrows-A                                                             │
    002900–00297F  Supplemental Arrows-B                                                             │
    002B00–002BFF  Miscellaneous Symbols and Arrows                                                  │
+   01DB00–01DBFF  Miscellaneous Symbols and Arrows Extended                                         │
    01F800–01F8FF  Supplemental Arrows-C                                                             │
-                                                                                                    │
                                                                                                     │
                                                                                                     │
                                                                                                     │

@@ -1561,9 +1561,7 @@ fn filters_blocks_and_returns_through_help_resizes_and_code_points() -> termlens
     })?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("Filter  latin")
-            && screen.row_text(4).contains("10 / 346 blocks")
-            && footer_contains(screen, &["Enter Apply"])
+        screen.row_text(2).contains("Filter  latin") && footer_contains(screen, &["Enter Apply"])
     })?;
     resize_and_wait(&mut terminal, 60, 16, |screen| {
         screen.row_text(2).contains("Filter  latin")

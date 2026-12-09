@@ -488,6 +488,7 @@ mod tests {
             (0x49, &[0x69]),
             (0x130, &[0x69, 0x307]),
             (0xab70, &[0x13a0]),
+            (0x1df40, &[0x1df41]),
             (0x61, &[0x61]),
         ];
         for &(value, expected) in cases {
@@ -513,6 +514,7 @@ mod tests {
             (0x130, [&[0x130], &[0x69, 0x307], &[0x130]]),
             (0x1f3, [&[0x1f1], &[0x1f3], &[0x1f2]]),
             (0x3a3, [&[0x3a3], &[0x3c3], &[0x3a3]]),
+            (0x1df40, [&[0x1df40], &[0x1df41], &[0x1df40]]),
             (0x0378, [&[0x0378], &[0x0378], &[0x0378]]),
             (0xd800, [&[0xd800], &[0xd800], &[0xd800]]),
         ];
@@ -547,6 +549,7 @@ mod tests {
             (0x00bd, NumericType::Numeric, Some("1/2")),
             (0x0f33, NumericType::Numeric, Some("-1/2")),
             (0x56db, NumericType::Numeric, Some("4")),
+            (0x12550, NumericType::Numeric, Some("1")),
             (0x0041, NumericType::None, None),
             (0xd800, NumericType::None, None),
         ] {
@@ -564,7 +567,7 @@ mod tests {
 
     #[test]
     fn exposes_the_unicode_version() {
-        assert_eq!(UnicodeDatabase::version(), "17.0.0");
+        assert_eq!(UnicodeDatabase::version(), "18.0.0");
     }
 
     #[rustfmt::skip]
@@ -653,8 +656,10 @@ mod tests {
     #[case(0x4e00, "CJK UNIFIED IDEOGRAPH-4E00")]
     #[case(0xac00, "HANGUL SYLLABLE GA")]
     #[case(0x18cff, "KHITAN SMALL SCRIPT CHARACTER-18CFF")]
+    #[case(0x18e00, "JURCHEN CHARACTER-18E00")]
     #[case(0x1f600, "GRINNING FACE")]
     #[case(0x20000, "CJK UNIFIED IDEOGRAPH-20000")]
+    #[case(0x3d000, "SMALL SEAL CHARACTER-3D000")]
     fn expands_algorithmic_primary_names(#[case] value: u32, #[case] expected_name: &str) {
         let record = UnicodeDatabase::lookup(CodePoint::new(value).unwrap());
 
@@ -771,6 +776,11 @@ mod tests {
         DecompositionType::Canonical,
         &[0x1100, 0x1161]
     )]
+    #[case(
+        0x1b123,
+        DecompositionType::Compatibility("vertical"),
+        &[0x3053, 0x3068]
+    )]
     fn looks_up_direct_decompositions(
         #[case] value: u32,
         #[case] decomposition_type: DecompositionType,
@@ -831,6 +841,15 @@ mod tests {
     #[case(0x115f, Some("Hangul Jamo"), "Hangul", Some("1.1"), true)]
     #[case(0xd800, Some("High Surrogates"), "Unknown", Some("2.0"), false)]
     #[case(0x1f600, Some("Emoticons"), "Common", Some("6.1"), false)]
+    #[case(
+        0x125a8,
+        Some("Archaic Cuneiform Numerals"),
+        "Proto_Cuneiform",
+        Some("18.0"),
+        false
+    )]
+    #[case(0x18e00, Some("Jurchen"), "Jurchen", Some("18.0"), false)]
+    #[case(0x3d000, Some("Seal"), "Seal", Some("18.0"), false)]
     #[case(
         0xe0100,
         Some("Variation Selectors Supplement"),
@@ -903,7 +922,8 @@ mod tests {
     #[test]
     fn exposes_named_blocks_in_code_point_order() {
         let mut blocks = UnicodeDatabase::blocks();
-        assert_eq!(blocks.len(), 346);
+        let count = blocks.len();
+        assert_eq!(count, 353);
         let first = blocks.next().unwrap();
         assert_eq!(first.index(), 0);
         assert_eq!(first.name(), "Basic Latin");
@@ -913,7 +933,7 @@ mod tests {
         let last = blocks.last().unwrap();
         assert_eq!(last.name(), "Supplementary Private Use Area-B");
         assert_eq!(last.end().value(), CodePoint::MAX_VALUE);
-        assert_eq!(UnicodeDatabase::block(346), None);
+        assert_eq!(UnicodeDatabase::block(count), None);
     }
 
     #[test]

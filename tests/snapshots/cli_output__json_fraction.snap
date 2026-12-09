@@ -5,7 +5,7 @@ expression: snapshot
 {
   "schema_version": 1,
   "sauva_version": "<version>",
-  "unicode_version": "17.0.0",
+  "unicode_version": "18.0.0",
   "text": "\u00BD",
   "metrics": {
     "code_points": 1,
