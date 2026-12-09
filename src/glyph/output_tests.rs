@@ -17,6 +17,10 @@ use crate::{
 };
 
 const OUTLINE: &[u8] = include_bytes!("../../tests/fonts/outline.ttf");
+const COLR0: &[u8] = include_bytes!("../../tests/fonts/colr0.ttf");
+const COLR1: &[u8] = include_bytes!("../../tests/fonts/colr1.ttf");
+const SBIX: &[u8] = include_bytes!("../../tests/fonts/sbix.ttf");
+const CBDT: &[u8] = include_bytes!("../../tests/fonts/cbdt-png.ttf");
 
 fn renderer(data: &[u8], settings: GlyphPreviewSettings) -> GlyphRenderer {
     GlyphRenderer {
@@ -99,9 +103,14 @@ fn collection_render_uses_the_face_that_contains_the_dotted_circle() {
     assert!(visible_bounds(size, mark.rgba()).is_some());
 }
 
-#[test]
-fn rendered_pixels_survive_the_terminal_png_output_path() {
-    let mut renderer = renderer(OUTLINE, GlyphPreviewSettings::default());
+#[rstest]
+#[case(OUTLINE)]
+#[case(COLR0)]
+#[case(COLR1)]
+#[case(SBIX)]
+#[case(CBDT)]
+fn rendered_pixels_survive_the_terminal_png_output_path(#[case] data: &[u8]) {
+    let mut renderer = renderer(data, GlyphPreviewSettings::default());
     let size = CanvasSize::new(80, 64).unwrap();
     let image = render(&mut renderer, 0x41, size);
     let rgba = RgbaImage::new(80, 64, image.rgba()).unwrap();
@@ -117,4 +126,92 @@ fn rendered_pixels_survive_the_terminal_png_output_path() {
     let info = reader.next_frame(&mut decoded).unwrap();
     assert_eq!((info.width, info.height), (80, 64));
     assert_eq!(&decoded[..info.buffer_size()], image.rgba());
+}
+
+#[rstest]
+#[case(COLR0)]
+#[case(COLR1)]
+fn color_outlines_preserve_palette_alpha_and_foreground_color(#[case] data: &[u8]) {
+    let fg = RgbaColor::rgba(0, 255, 0, 128);
+    let mut renderer = renderer(
+        data,
+        GlyphPreviewSettings {
+            fg,
+            ..GlyphPreviewSettings::default()
+        },
+    );
+    let image = render(&mut renderer, 0x41, CanvasSize::new(160, 120).unwrap());
+    let pixels = image.rgba().as_chunks::<4>().0;
+    assert!(
+        pixels.contains(&fg.channels()),
+        "the context color has the configured opacity"
+    );
+    assert!(
+        pixels.contains(&[0, 0, 255, 128]),
+        "palette alpha is independent of foreground opacity"
+    );
+    assert!(
+        pixels
+            .iter()
+            .any(|p| p[0] > 150 && p[2] < 100 && p[3] > 128)
+    );
+    assert!(pixels.iter().any(|p| p[3] == 0));
+}
+
+#[test]
+fn colrv1_gradient_has_interpolated_palette_colors() {
+    let mut renderer = renderer(COLR1, GlyphPreviewSettings::default());
+    let image = render(&mut renderer, 0x41, CanvasSize::new(160, 120).unwrap());
+    let colors: std::collections::HashSet<_> = image
+        .rgba()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|p| p[0] > 0 && p[2] > 0 && p[1] == 0 && p[3] > 0)
+        .collect();
+    assert!(
+        colors.len() > 20,
+        "the gradient must retain a range of colors"
+    );
+}
+
+#[rstest]
+#[case(COLR0)]
+#[case(COLR1)]
+fn fully_transparent_context_color_still_produces_an_image(#[case] data: &[u8]) {
+    let mut renderer = renderer(
+        data,
+        GlyphPreviewSettings {
+            fg: RgbaColor::rgba(0, 0, 0, 0),
+            ..GlyphPreviewSettings::default()
+        },
+    );
+    let image = render(&mut renderer, 0x42, CanvasSize::new(160, 120).unwrap());
+    assert!(image.rgba().iter().all(|&value| value == 0));
+}
+
+#[rstest]
+#[case(SBIX)]
+#[case(CBDT)]
+fn color_bitmaps_retain_their_colors_opacity_and_orientation(#[case] data: &[u8]) {
+    let mut renderer = renderer(
+        data,
+        GlyphPreviewSettings {
+            fg: RgbaColor::rgb(0, 255, 0),
+            ..GlyphPreviewSettings::default()
+        },
+    );
+    let size = CanvasSize::new(160, 120).unwrap();
+    let image = render(&mut renderer, 0x41, size);
+    let bounds = visible_bounds(size, image.rgba()).unwrap();
+    let pixel = |fraction: u16| {
+        let x = bounds.x + bounds.width * fraction / 4;
+        let y = bounds.y + bounds.height / 2;
+        &image.rgba()[(usize::from(y) * usize::from(size.width()) + usize::from(x)) * 4..][..4]
+    };
+    assert_eq!(pixel(1), [255, 0, 0, 255]);
+    assert_eq!(pixel(3), [0, 0, 255, 128]);
+    assert!(bounds.x > 0 && bounds.x + bounds.width < size.width());
+    assert!(bounds.y > 0 && bounds.y + bounds.height < size.height());
+    assert!((i32::from(bounds.width) - i32::from(bounds.height)).abs() <= 1);
 }

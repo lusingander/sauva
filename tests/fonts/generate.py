@@ -82,6 +82,110 @@ def make_font(family="Sauva Outline", dotted_circle=True):
     return font
 
 
+
+
+def make_color_font(version):
+    from fontTools.colorLib.builder import buildCOLR, buildCPAL
+    from fontTools.ttLib.tables.otTables import PaintFormat
+
+    font = make_font(f"Sauva COLR {version}")
+    layers = {
+        "color.left": polygon((0, 0), (300, 0), (300, 700), (0, 700)),
+        "color.right": polygon((300, 0), (600, 0), (600, 700), (300, 700)),
+        "color.context": polygon((0, 700), (600, 700), (600, 900), (0, 900)),
+    }
+    font.setGlyphOrder(font.getGlyphOrder() + list(layers))
+    for name, glyph in layers.items():
+        font["glyf"][name] = glyph
+        glyph.recalcBounds(font["glyf"])
+        font["hmtx"].metrics[name] = (600, glyph.xMin)
+    font["CPAL"] = buildCPAL([[(1, 0, 0, 1), (0, 0, 1, 0.5)]])
+    if version == 0:
+        colors = {
+            "A": [("color.left", 0), ("color.right", 1), ("color.context", 0xFFFF)],
+            "overhang": [("color.context", 0xFFFF)],
+        }
+    else:
+        def paint(name, index):
+            return {"Format": PaintFormat.PaintGlyph, "Glyph": name,
+                    "Paint": {"Format": PaintFormat.PaintSolid, "PaletteIndex": index, "Alpha": 1}}
+
+        gradient = {"Format": PaintFormat.PaintGlyph, "Glyph": "color.left", "Paint": {
+            "Format": PaintFormat.PaintLinearGradient,
+            "ColorLine": {"Extend": 0, "ColorStop": [
+                {"StopOffset": 0, "PaletteIndex": 0, "Alpha": 1},
+                {"StopOffset": 1, "PaletteIndex": 1, "Alpha": 1},
+            ]},
+            "x0": 0, "y0": 0, "x1": 300, "y1": 0, "x2": 0, "y2": 700,
+        }}
+        colors = {
+            "A": {"Format": PaintFormat.PaintColrLayers,
+                  "Layers": [gradient, paint("color.right", 1), paint("color.context", 0xFFFF)]},
+            "overhang": paint("color.context", 0xFFFF),
+        }
+    font["COLR"] = buildCOLR(colors, version=version, glyphMap=font.getReverseGlyphMap())
+    return font
+
+
+def bitmap_pixels():
+    # Opaque red on the left and translucent blue on the right.
+    return bytes(channel for _ in range(8) for x in range(8)
+                 for channel in ((255, 0, 0, 255) if x < 4 else (0, 0, 255, 128)))
+
+
+def bitmap_png():
+    import struct
+    import zlib
+
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+
+    pixels = bitmap_pixels()
+    rows = b"".join(b"\0" + pixels[y * 32:(y + 1) * 32] for y in range(8))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 8, 8, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+def make_bitmap_font(kind):
+    import struct
+    from fontTools.ttLib import newTable
+    from fontTools.ttLib.tables.DefaultTable import DefaultTable
+    from fontTools.ttLib.tables.sbixGlyph import Glyph
+    from fontTools.ttLib.tables.sbixStrike import Strike
+
+    font = make_font(f"Sauva {kind}")
+    font["glyf"]["A"] = TTGlyphPen(None).glyph()
+    if kind == "sbix":
+        table = newTable("sbix")
+        strike = Strike(ppem=16)
+        strike.glyphs["A"] = Glyph(glyphName="A", originOffsetX=-2, originOffsetY=-3,
+                                    graphicType="png ", imageData=bitmap_png())
+        table.strikes = {16: strike}
+        font["sbix"] = table
+    else:
+        # One small-metrics bitmap, selected by a format-1 CBLC index subtable.
+        image_format = 17 if kind == "cbdt-png" else 1
+        if image_format == 17:
+            png = bitmap_png()
+            data = struct.pack(">I", len(png)) + png
+        else:
+            data = bytes(channel for r, g, b, a in zip(*[iter(bitmap_pixels())] * 4)
+                         for channel in ((b * a + 127) // 255, (g * a + 127) // 255, (r * a + 127) // 255, a))
+        glyph = struct.pack(">BBbbB", 8, 8, -2, 10, 12) + data
+        cbdt = struct.pack(">I", 0x30000) + glyph
+        line_metrics = struct.pack(">bbBbbbbbbbbb", 12, -4, 12, 1, 0, 0, -2, 0, 10, -2, 0, 0)
+        bitmap_size = (struct.pack(">IIII", 56, 24, 1, 0) + line_metrics * 2
+                       + struct.pack(">HHBBBb", font.getGlyphID("A"), font.getGlyphID("A"), 16, 16, 32, 1))
+        index_array = struct.pack(">HHI", font.getGlyphID("A"), font.getGlyphID("A"), 8)
+        index_table = struct.pack(">HHIII", 1, image_format, 4, 0, len(glyph))
+        cblc = struct.pack(">II", 0x30000, 1) + bitmap_size + index_array + index_table
+        for tag, data in [("CBDT", cbdt), ("CBLC", cblc)]:
+            table = DefaultTable(tag)
+            table.data = data
+            font[tag] = table
+    return font
+
+
 if __name__ == "__main__":
     make_font().save(ROOT / "outline.ttf")
     last_resort = make_font("Sauva Last Resort")
@@ -90,3 +194,7 @@ if __name__ == "__main__":
     collection = TTCollection()
     collection.fonts = [make_font("Sauva Partial", False), make_font()]
     collection.save(ROOT / "collection.ttc")
+    for version in [0, 1]:
+        make_color_font(version).save(ROOT / f"colr{version}.ttf")
+    for kind in ["sbix", "cbdt-png", "cbdt-bgra"]:
+        make_bitmap_font(kind).save(ROOT / f"{kind}.ttf")
