@@ -84,6 +84,9 @@ def make_font(family="Sauva Outline", dotted_circle=True):
 
 if __name__ == "__main__":
     make_font().save(ROOT / "outline.ttf")
+    last_resort = make_font("Sauva Last Resort")
+    last_resort["head"].flags |= 1 << 14
+    last_resort.save(ROOT / "last-resort.ttf")
     collection = TTCollection()
     collection.fonts = [make_font("Sauva Partial", False), make_font()]
     collection.save(ROOT / "collection.ttc")

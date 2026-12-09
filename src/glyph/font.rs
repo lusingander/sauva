@@ -3,7 +3,11 @@ pub mod platform;
 use std::{collections::HashSet, sync::Arc};
 
 use fontdb::{Database, Family, Query};
-use skrifa::{FontRef, MetadataProvider, string::StringId};
+use skrifa::{
+    FontRef, MetadataProvider,
+    raw::{TableProvider, tables::head::Flags},
+    string::StringId,
+};
 
 use crate::glyph::{
     GlyphRenderError, font::platform::PlatformFontResolver, settings::GlyphPreviewSettings,
@@ -51,6 +55,27 @@ pub struct FontCollection {
     system_default: Option<ResolvedFont>,
     emoji: Vec<ResolvedFont>,
     platform: PlatformFontResolver,
+    loaded: Option<(FontHandle, LoadedFont)>,
+}
+
+#[derive(Clone)]
+pub struct LoadedFont {
+    pub data: Arc<Vec<u8>>,
+    pub index: u32,
+    pub shaping: harfrust::Font,
+}
+
+impl LoadedFont {
+    pub fn new(data: Vec<u8>, index: u32) -> Option<Self> {
+        let data = Arc::new(data);
+        let shared: Arc<dyn AsRef<[u8]> + Send + Sync> = data.clone();
+        let shaping = harfrust::Font::new(shared, index)?;
+        Some(Self {
+            data,
+            index,
+            shaping,
+        })
+    }
 }
 
 impl FontCollection {
@@ -71,6 +96,7 @@ impl FontCollection {
             system_default,
             emoji,
             platform,
+            loaded: None,
         })
     }
 
@@ -100,6 +126,19 @@ impl FontCollection {
         self.database.with_face_data(font.handle.0, operation)
     }
 
+    pub fn load(&mut self, font: &ResolvedFont) -> Option<LoadedFont> {
+        if let Some((handle, loaded)) = &self.loaded
+            && *handle == font.handle
+        {
+            return Some(loaded.clone());
+        }
+        let loaded =
+            self.with_face_data(font, |data, index| LoadedFont::new(data.to_vec(), index))??;
+        // Retain only the current face: color fonts can contain large bitmap tables.
+        self.loaded = Some((font.handle, loaded.clone()));
+        Some(loaded)
+    }
+
     fn supports(&self, font: &ResolvedFont, character: char, needs_dotted_circle: bool) -> bool {
         self.with_face_data(font, |data, index| {
             supports(data, index, character, needs_dotted_circle)
@@ -112,6 +151,12 @@ pub fn supports(data: &[u8], index: u32, character: char, needs_dotted_circle: b
     let Ok(font) = FontRef::from_index(data, index) else {
         return false;
     };
+    if font
+        .head()
+        .is_ok_and(|head| head.flags().contains(Flags::LAST_RESORT_FONT))
+    {
+        return false;
+    }
     let charmap = font.charmap();
     charmap.map(character).is_some() && (!needs_dotted_circle || charmap.map('\u{25cc}').is_some())
 }
@@ -208,6 +253,16 @@ mod tests {
     fn rejects_invalid_font_data_and_face_indices(#[case] data: &[u8], #[case] index: u32) {
         assert!(!supports(data, index, 'A', false));
         assert_eq!(font_version(data, index), None);
+    }
+
+    #[test]
+    fn last_resort_symbols_do_not_count_as_character_coverage() {
+        assert!(!supports(
+            include_bytes!("../../tests/fonts/last-resort.ttf"),
+            0,
+            'A',
+            false
+        ));
     }
 
     #[test]

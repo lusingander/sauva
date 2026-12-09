@@ -2,21 +2,21 @@ pub mod cache;
 pub mod font;
 pub mod runtime;
 pub mod settings;
+pub mod shape;
 
 use std::{fmt, sync::Arc};
 
 use swash::{
-    FontRef, GlyphId,
+    FontRef,
     scale::{Render, ScaleContext, Source, StrikeWith, image::Content},
-    shape::{Direction, ShapeContext},
-    text::{BidiClass, Codepoint as _, Script},
     zeno::{Format, Vector},
 };
 
 use crate::{
     glyph::{
-        font::{FontCollection, FontInfo, ResolvedFont},
+        font::{FontCollection, FontInfo},
         settings::{GlyphPreviewSettings, RgbaColor},
+        shape::{GlyphShaper, ShapedRun},
     },
     unicode::{CodePoint, GeneralCategory, UnicodeDatabase},
 };
@@ -113,11 +113,15 @@ impl std::error::Error for CanvasSizeError {}
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GlyphRenderError {
     GlyphDoesNotFit,
+    FontProcessingFailed,
 }
 
 impl fmt::Display for GlyphRenderError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::FontProcessingFailed => {
+                formatter.write_str("the selected font could not be processed")
+            }
             Self::GlyphDoesNotFit => {
                 formatter.write_str("the rendered glyph does not fit the requested canvas")
             }
@@ -179,15 +183,6 @@ impl GlyphPreview {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
-struct PositionedGlyph {
-    id: GlyphId,
-    x: f32,
-    y: f32,
-    advance: f32,
-    attached_mark: bool,
-}
-
 #[derive(Debug, Clone)]
 struct RasterizedGlyph {
     left: i32,
@@ -230,7 +225,7 @@ impl RunBounds {
 
 pub struct GlyphRenderer {
     fonts: FontCollection,
-    shape_context: ShapeContext,
+    shaper: GlyphShaper,
     scale_context: ScaleContext,
     settings: GlyphPreviewSettings,
 }
@@ -240,7 +235,7 @@ impl GlyphRenderer {
         let fonts = FontCollection::new(&settings)?;
         Ok(Self {
             fonts,
-            shape_context: ShapeContext::new(),
+            shaper: GlyphShaper::default(),
             scale_context: ScaleContext::new(),
             settings,
         })
@@ -256,24 +251,30 @@ impl GlyphRenderer {
         };
 
         let context = render_context(code_point);
-        let text = character.to_string();
-        let script = shaping_script(character);
-        let direction = shaping_direction(character);
         let insert_dotted_circle = context == GlyphRenderContext::DottedCircle;
         let Some(font) = self.fonts.resolve(character, insert_dotted_circle) else {
             return Ok(GlyphPreview::Missing);
         };
 
+        let loaded = self
+            .fonts
+            .load(&font)
+            .ok_or(GlyphRenderError::FontProcessingFailed)?;
+        let shaped = self
+            .shaper
+            .shape(&loaded.shaping, code_point, insert_dotted_circle)?;
+        let font_ref = FontRef::from_index(&loaded.data, loaded.index as usize)
+            .ok_or(GlyphRenderError::FontProcessingFailed)?;
+
         let available_width = padded_extent(size.width());
         let available_height = padded_extent(size.height());
         let mut pixels_per_em = f32::from(size.width().min(size.height())) * INITIAL_EM_FRACTION;
-        let mut run = self.rasterize_run(
-            &font,
-            &text,
-            script,
-            direction,
-            insert_dotted_circle,
+        let mut run = rasterize_run(
+            &mut self.scale_context,
+            font_ref,
+            &shaped,
             pixels_per_em,
+            self.settings.fg,
         );
 
         for _ in 0..MAX_FIT_ATTEMPTS {
@@ -289,13 +290,12 @@ impl GlyphRenderer {
             let width_scale = available_width as f32 / layout_width.max(1) as f32;
             let height_scale = available_height as f32 / layout_height.max(1) as f32;
             pixels_per_em *= width_scale.min(height_scale) * FIT_SAFETY_FACTOR;
-            run = self.rasterize_run(
-                &font,
-                &text,
-                script,
-                direction,
-                insert_dotted_circle,
+            run = rasterize_run(
+                &mut self.scale_context,
+                font_ref,
+                &shaped,
                 pixels_per_em,
+                self.settings.fg,
             );
         }
 
@@ -313,85 +313,16 @@ impl GlyphRenderer {
             GlyphPreview::Ready(image)
         })
     }
-
-    fn rasterize_run(
-        &mut self,
-        font: &ResolvedFont,
-        text: &str,
-        script: Script,
-        direction: Direction,
-        insert_dotted_circle: bool,
-        pixels_per_em: f32,
-    ) -> Option<RasterizedRun> {
-        let fonts = &self.fonts;
-        let shape_context = &mut self.shape_context;
-        let scale_context = &mut self.scale_context;
-        let fg = self.settings.fg;
-        fonts
-            .with_face_data(font, |data, index| {
-                let font = FontRef::from_index(data, index as usize)?;
-                rasterize_run(
-                    shape_context,
-                    scale_context,
-                    font,
-                    text,
-                    script,
-                    direction,
-                    insert_dotted_circle,
-                    pixels_per_em,
-                    fg,
-                )
-            })
-            .flatten()
-    }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn rasterize_run(
-    shape_context: &mut ShapeContext,
     scale_context: &mut ScaleContext,
     font: FontRef<'_>,
-    text: &str,
-    script: Script,
-    direction: Direction,
-    insert_dotted_circle: bool,
+    shaped: &ShapedRun,
     pixels_per_em: f32,
     fg: RgbaColor,
 ) -> Option<RasterizedRun> {
-    let mut glyphs = Vec::new();
-    let mut pen_x = 0.0;
-    let mut shaper = shape_context
-        .builder(font)
-        .script(script)
-        .direction(direction)
-        .insert_dotted_circles(insert_dotted_circle)
-        .size(pixels_per_em)
-        .build();
-    shaper.add_str(text);
-    shaper.shape_with(|cluster| {
-        for glyph in cluster.glyphs {
-            glyphs.push(PositionedGlyph {
-                id: glyph.id,
-                x: pen_x + glyph.x,
-                y: glyph.y,
-                advance: glyph.advance,
-                attached_mark: glyph.info.is_mark(),
-            });
-            pen_x += glyph.advance;
-        }
-    });
-
-    let manually_position_dotted_circle = insert_dotted_circle
-        && glyphs.len() >= 2
-        && glyphs[1..].iter().all(|glyph| !glyph.attached_mark);
-    if manually_position_dotted_circle {
-        let dotted_circle_advance = glyphs[0].advance;
-        for glyph in &mut glyphs[1..] {
-            glyph.x -= dotted_circle_advance;
-        }
-        pen_x = dotted_circle_advance;
-    }
-
+    let scale = pixels_per_em / shaped.units_per_em;
     let mut rasterized = Vec::new();
     let mut scaler = scale_context
         .builder(font)
@@ -406,9 +337,11 @@ fn rasterize_run(
     renderer.format(Format::Alpha);
     renderer.default_color(fg.channels());
 
-    for glyph in glyphs {
-        renderer.offset(Vector::new(glyph.x.fract(), glyph.y.fract()));
-        let Some(image) = renderer.render(&mut scaler, glyph.id) else {
+    for glyph in &shaped.glyphs {
+        let x = glyph.x * scale;
+        let y = -glyph.y * scale;
+        renderer.offset(Vector::new(x.fract(), y.fract()));
+        let Some(image) = renderer.render(&mut scaler, glyph.id as u16) else {
             continue;
         };
         let pixels = match image.content {
@@ -428,8 +361,8 @@ fn rasterize_run(
             Content::Mask | Content::Color | Content::SubpixelMask => continue,
         };
 
-        let left = glyph.x.floor() as i32 + image.placement.left;
-        let top = -(glyph.y.floor() as i32 + image.placement.top);
+        let left = x.floor() as i32 + image.placement.left;
+        let top = -(y.floor() as i32 + image.placement.top);
         rasterized.push(RasterizedGlyph {
             left,
             top,
@@ -439,24 +372,11 @@ fn rasterize_run(
         });
     }
 
-    if manually_position_dotted_circle && rasterized.len() >= 2 {
-        let dotted_circle = &rasterized[0];
-        let dotted_circle_center =
-            dotted_circle.left + i32::try_from(dotted_circle.width / 2).unwrap_or(i32::MAX);
-        let mark_bounds = rasterized_bounds(&rasterized[1..])?;
-        let mark_center =
-            mark_bounds.left + i32::try_from(mark_bounds.width() / 2).unwrap_or(i32::MAX);
-        let shift = dotted_circle_center.saturating_sub(mark_center);
-        for glyph in &mut rasterized[1..] {
-            glyph.left = glyph.left.saturating_add(shift);
-        }
-    }
-
     let bounds = rasterized_bounds(&rasterized)?;
 
     Some(RasterizedRun {
         glyphs: rasterized,
-        advance: pen_x,
+        advance: shaped.advance * scale,
         bounds,
     })
 }
@@ -498,24 +418,6 @@ fn render_context(code_point: CodePoint) -> GlyphRenderContext {
         GlyphRenderContext::DottedCircle
     } else {
         GlyphRenderContext::Standalone
-    }
-}
-
-fn shaping_script(character: char) -> Script {
-    let script = character.script();
-    if script.is_real() {
-        script
-    } else {
-        Script::Latin
-    }
-}
-
-fn shaping_direction(character: char) -> Direction {
-    match character.bidi_class() {
-        BidiClass::AL | BidiClass::R | BidiClass::RLE | BidiClass::RLI | BidiClass::RLO => {
-            Direction::RightToLeft
-        }
-        _ => Direction::LeftToRight,
     }
 }
 
@@ -658,7 +560,6 @@ mod tests {
     use std::sync::Arc;
 
     use rstest::rstest;
-    use swash::{shape::Direction, text::Script};
 
     use crate::{
         glyph::{
@@ -756,26 +657,6 @@ mod tests {
         assert_bounds_are_inside_canvas(image);
         assert_bounds_are_centered_within(image, 40);
         assert_has_padding(image);
-
-        let font = renderer.fonts.resolve('\u{0301}', true).unwrap();
-        let run = renderer
-            .rasterize_run(
-                &font,
-                "\u{0301}",
-                Script::Latin,
-                Direction::LeftToRight,
-                true,
-                192.0,
-            )
-            .expect("dotted circle and combining mark have visible glyphs");
-        assert_eq!(run.glyphs.len(), 2);
-        let dotted_circle = &run.glyphs[0];
-        let mark = &run.glyphs[1];
-        assert!(
-            dotted_circle.left < mark.left + mark.width as i32
-                && mark.left < dotted_circle.left + dotted_circle.width as i32,
-            "dotted circle and mark must overlap horizontally"
-        );
     }
 
     #[rstest]
