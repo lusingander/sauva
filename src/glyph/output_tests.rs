@@ -6,7 +6,7 @@ use rstest::rstest;
 
 use crate::{
     glyph::{
-        CanvasSize, GlyphImage, GlyphPreview, GlyphRenderer,
+        CanvasSize, GlyphImage, GlyphPreview, GlyphRenderError, GlyphRenderer,
         font::FontCollection,
         settings::{GlyphPreviewSettings, RgbaColor},
         shape::GlyphShaper,
@@ -17,6 +17,7 @@ use crate::{
 };
 
 const OUTLINE: &[u8] = include_bytes!("../../tests/fonts/outline.ttf");
+const CFF: &[u8] = include_bytes!("../../tests/fonts/outline.otf");
 const COLR0: &[u8] = include_bytes!("../../tests/fonts/colr0.ttf");
 const COLR1: &[u8] = include_bytes!("../../tests/fonts/colr1.ttf");
 const SBIX: &[u8] = include_bytes!("../../tests/fonts/sbix.ttf");
@@ -106,6 +107,7 @@ fn collection_render_uses_the_face_that_contains_the_dotted_circle() {
 
 #[rstest]
 #[case(OUTLINE)]
+#[case(CFF)]
 #[case(COLR0)]
 #[case(COLR1)]
 #[case(SBIX)]
@@ -180,6 +182,7 @@ fn colrv1_gradient_has_interpolated_palette_colors() {
 #[rstest]
 #[case(COLR0)]
 #[case(COLR1)]
+#[case(OUTLINE)]
 fn fully_transparent_context_color_still_produces_an_image(#[case] data: &[u8]) {
     let mut renderer = renderer(
         data,
@@ -191,6 +194,58 @@ fn fully_transparent_context_color_still_produces_an_image(#[case] data: &[u8]) 
     let image = render(&mut renderer, 0x42, CanvasSize::new(160, 120).unwrap());
     assert!(image.rgba().iter().all(|&value| value == 0));
 }
+
+#[rstest]
+#[case(0x41)]
+#[case(0x42)]
+#[case(0x57)]
+#[case(0x301)]
+fn cff_outlines_and_marks_render_with_padding(#[case] value: u32) {
+    let size = CanvasSize::new(160, 120).unwrap();
+    let image = render(
+        &mut renderer(CFF, GlyphPreviewSettings::default()),
+        value,
+        size,
+    );
+    let bounds = visible_bounds(size, image.rgba()).unwrap();
+    assert!(bounds.x >= 16 && bounds.y >= 12);
+    assert!(bounds.x + bounds.width <= 144 && bounds.y + bounds.height <= 108);
+    assert_eq!(image.font().family(), "Sauva CFF");
+}
+
+#[rstest]
+#[case(0x20, GlyphPreview::Blank)]
+#[case(0xad, GlyphPreview::Blank)]
+#[case(0x200d, GlyphPreview::Blank)]
+#[case(0x10ffff, GlyphPreview::Missing)]
+#[case(0xd800, GlyphPreview::NotScalar)]
+fn classifies_non_image_results(#[case] value: u32, #[case] expected: GlyphPreview) {
+    let preview = renderer(OUTLINE, GlyphPreviewSettings::default())
+        .render(
+            CodePoint::new(value).unwrap(),
+            CanvasSize::new(160, 120).unwrap(),
+        )
+        .unwrap();
+    assert!(
+        preview == expected,
+        "unexpected classification for U+{value:04X}"
+    );
+}
+
+#[rstest]
+#[case(0x301)]
+#[case(0x5b0)]
+#[case(0x1e4ec)]
+fn combining_marks_are_identified_as_contextual_previews(#[case] value: u32) {
+    let preview = renderer(OUTLINE, GlyphPreviewSettings::default())
+        .render(
+            CodePoint::new(value).unwrap(),
+            CanvasSize::new(160, 120).unwrap(),
+        )
+        .unwrap();
+    assert!(matches!(preview, GlyphPreview::CombiningContext(_)));
+}
+
 
 #[rstest]
 #[case(SBIX)]

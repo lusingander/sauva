@@ -43,8 +43,8 @@ def make_font(family="Sauva Outline", dotted_circle=True):
         glyphs["dottedcircle"] = pen.glyph()
 
     cmap = {
-        0x20: "space", 0x41: "A", 0x42: "overhang", 0x57: "wide",
-        0x301: "acute", 0x10D50: "garay", 0x1E4EC: "acute", 0x3D000: "seal",
+        0x20: "space", 0xAD: "A", 0x200D: "A", 0x41: "A", 0x42: "overhang", 0x57: "wide",
+        0x301: "acute", 0x5B0: "acute", 0x10D50: "garay", 0x1E4EC: "acute", 0x3D000: "seal",
     }
     if dotted_circle:
         cmap[0x25CC] = "dottedcircle"
@@ -189,8 +189,27 @@ def make_bitmap_font(kind):
     return font
 
 
+def make_cff_font():
+    from fontTools.pens.t2CharStringPen import T2CharStringPen
+
+    font = make_font("Sauva CFF")
+    glyph_set = font.getGlyphSet()
+    charstrings = {}
+    for name in font.getGlyphOrder():
+        pen = T2CharStringPen(font["hmtx"].metrics[name][0], glyph_set)
+        glyph_set[name].draw(pen)
+        charstrings[name] = pen.getCharString()
+    del font["glyf"], font["loca"]
+    font.sfntVersion = "OTTO"
+    builder = FontBuilder(font=font)
+    builder.setupCFF("SauvaCFF", {"FullName": "Sauva CFF", "FamilyName": "Sauva CFF", "Weight": "Regular"}, charstrings, {})
+    builder.setupMaxp()
+    return font
+
+
 if __name__ == "__main__":
     make_font().save(ROOT / "outline.ttf")
+    make_cff_font().save(ROOT / "outline.otf")
     last_resort = make_font("Sauva Last Resort")
     last_resort["head"].flags |= 1 << 14
     last_resort.save(ROOT / "last-resort.ttf")

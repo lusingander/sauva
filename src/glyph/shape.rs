@@ -145,6 +145,7 @@ mod tests {
 
     #[rstest]
     #[case(0x301)]
+    #[case(0x5b0)]
     #[case(0x1e4ec)]
     fn positions_marks_over_one_dotted_circle(#[case] value: u32) {
         let font = font();

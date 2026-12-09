@@ -512,18 +512,6 @@ mod tests {
     }
 
     #[rstest]
-    #[case(0x0020, GlyphPreview::Blank)]
-    #[case(0x10ffff, GlyphPreview::Missing)]
-    #[case(0xd800, GlyphPreview::NotScalar)]
-    fn classifies_non_image_results(#[case] value: u32, #[case] expected: GlyphPreview) {
-        let size = CanvasSize::new(320, 240).expect("fixture canvas is valid");
-        let mut renderer =
-            GlyphRenderer::new(GlyphPreviewSettings::default()).expect("font system initializes");
-
-        assert_eq!(renderer.render(code_point(value), size), Ok(expected),);
-    }
-
-    #[rstest]
     #[case(80, 64)]
     #[case(320, 240)]
     #[case(640, 320)]
@@ -655,24 +643,6 @@ mod tests {
 
         assert!(!image.font().family().is_empty());
         assert!(visible_colors.any(|color| color != first));
-    }
-
-    #[test]
-    fn allows_a_fully_transparent_configured_image() {
-        let transparent = RgbaColor::rgba(0, 0, 0, 0);
-        let settings = GlyphPreviewSettings {
-            fg: transparent,
-            bg: transparent,
-            ..GlyphPreviewSettings::default()
-        };
-        let size = CanvasSize::new(80, 64).expect("fixture canvas is valid");
-        let mut renderer = GlyphRenderer::new(settings.clone()).expect("font system initializes");
-
-        let preview = renderer
-            .render(code_point(0x0041), size)
-            .expect("transparent glyph renders");
-
-        assert!(image(&preview).rgba().iter().all(|channel| *channel == 0));
     }
 
     #[test]
