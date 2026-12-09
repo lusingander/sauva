@@ -180,7 +180,7 @@ def make_bitmap_font(kind):
         font["sbix"] = table
     else:
         # One small-metrics bitmap, selected by a format-1 CBLC index subtable.
-        image_format = 17 if kind == "cbdt-png" else 1
+        image_format = 17 if kind in ["cbdt-png", "cbdt-mismatch"] else 1
         if image_format == 17:
             png = bitmap_png()
             data = struct.pack(">I", len(png)) + png
@@ -189,7 +189,7 @@ def make_bitmap_font(kind):
         else:
             data = bytes(channel for r, g, b, a in zip(*[iter(bitmap_pixels())] * 4)
                          for channel in ((b * a + 127) // 255, (g * a + 127) // 255, (r * a + 127) // 255, a))
-        glyph = struct.pack(">BBbbB", 8, 8, -2, 10, 12) + data
+        glyph = struct.pack(">BBbbB", 8, 7 if kind == "cbdt-mismatch" else 8, -2, 10, 12) + data
         cbdt = struct.pack(">I", 0x30000) + glyph
         line_metrics = struct.pack(">bbBbbbbbbbbb", 12, -4, 12, 1, 0, 0, -2, 0, 10, -2, 0, 0)
         bitmap_size = (struct.pack(">IIII", 56, 24, 1, 0) + line_metrics * 2
@@ -233,5 +233,5 @@ if __name__ == "__main__":
     collection.save(ROOT / "collection.ttc")
     for version in [0, 1]:
         make_color_font(version).save(ROOT / f"colr{version}.ttf")
-    for kind in ["sbix", "sbix-dupe", "cbdt-png", "cbdt-bgra", "cbdt-mask"]:
+    for kind in ["sbix", "sbix-dupe", "cbdt-png", "cbdt-bgra", "cbdt-mask", "cbdt-mismatch"]:
         make_bitmap_font(kind).save(ROOT / f"{kind}.ttf")

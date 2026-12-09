@@ -373,6 +373,46 @@ fn corrupt_embedded_png_is_reported_as_a_rendering_error() {
 }
 
 #[test]
+fn rejects_png_dimensions_that_disagree_with_the_font_metrics() {
+    let result = renderer(
+        include_bytes!("../../tests/fonts/cbdt-mismatch.ttf"),
+        GlyphPreviewSettings::default(),
+    )
+    .render(
+        CodePoint::new(0x41).unwrap(),
+        CanvasSize::new(160, 120).unwrap(),
+    );
+    assert!(matches!(
+        result,
+        Err(GlyphRenderError::FontProcessingFailed)
+    ));
+}
+
+#[test]
+fn rejects_oversized_native_bitmaps_before_decoding_pixels() {
+    let mut data = SBIX.to_vec();
+    let png_start = data
+        .windows(8)
+        .position(|bytes| bytes == b"\x89PNG\r\n\x1a\n")
+        .unwrap();
+    let mut png_header = Vec::new();
+    {
+        let encoder = png::Encoder::new(&mut png_header, 65_535, 65_535);
+        let _writer = encoder.write_header().unwrap();
+    }
+    // Replace the signature and IHDR, keeping the tiny original IDAT payload.
+    data[png_start..png_start + 33].copy_from_slice(&png_header[..33]);
+    let result = renderer(&data, GlyphPreviewSettings::default()).render(
+        CodePoint::new(0x41).unwrap(),
+        CanvasSize::new(160, 120).unwrap(),
+    );
+    assert!(matches!(
+        result,
+        Err(GlyphRenderError::FontProcessingFailed)
+    ));
+}
+
+#[test]
 fn sbix_references_reuse_bitmap_pixels_and_cycles_do_not_render() {
     let mut renderer = renderer(
         include_bytes!("../../tests/fonts/sbix-dupe.ttf"),

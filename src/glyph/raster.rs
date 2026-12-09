@@ -16,6 +16,10 @@ use crate::glyph::{
     settings::RgbaColor, shape::ShapedRun,
 };
 
+// Native strikes are decoded before scaling; bound that allocation separately
+// from the output canvas (up to 64 MiB of RGBA pixels).
+const MAX_BITMAP_PIXELS: usize = 16 * 1024 * 1024;
+
 #[derive(Debug, Clone)]
 pub struct RasterizedGlyph {
     pub left: i32,
@@ -260,24 +264,32 @@ fn bitmap_rect(
 }
 
 fn decode_bitmap(bitmap: &BitmapGlyph<'_>) -> Result<Pixmap, GlyphRenderError> {
+    let width =
+        u16::try_from(bitmap.width()).map_err(|_| GlyphRenderError::FontProcessingFailed)?;
+    let height =
+        u16::try_from(bitmap.height()).map_err(|_| GlyphRenderError::FontProcessingFailed)?;
+    let count = usize::from(width) * usize::from(height);
+    if count == 0 || count > MAX_BITMAP_PIXELS {
+        return Err(GlyphRenderError::FontProcessingFailed);
+    }
     match bitmap.pixels() {
-        Pixels::Png(data) => Pixmap::from_png(std::io::Cursor::new(data))
-            .map_err(|_| GlyphRenderError::FontProcessingFailed),
-        Pixels::Bgra(data) => {
-            let width = u16::try_from(bitmap.width())
+        Pixels::Png(data) => {
+            let mut decoder = png::Decoder::new(std::io::Cursor::new(data));
+            let info = decoder
+                .read_header_info()
                 .map_err(|_| GlyphRenderError::FontProcessingFailed)?;
-            let height = u16::try_from(bitmap.height())
-                .map_err(|_| GlyphRenderError::FontProcessingFailed)?;
-            let count = usize::from(width) * usize::from(height);
-            if count == 0 || count > MAX_CANVAS_PIXELS {
+            if info.width != u32::from(width) || info.height != u32::from(height) {
                 return Err(GlyphRenderError::FontProcessingFailed);
             }
-            let data = data
-                .data()
-                .get(..count * 4)
-                .ok_or(GlyphRenderError::FontProcessingFailed)?;
+            Pixmap::from_png(std::io::Cursor::new(data))
+                .map_err(|_| GlyphRenderError::FontProcessingFailed)
+        }
+        Pixels::Bgra(data) => {
             let mut pixmap = Pixmap::new(width, height);
-            for (pixel, &[b, g, r, a]) in pixmap.data_mut().iter_mut().zip(data.as_chunks::<4>().0)
+            for (pixel, &[b, g, r, a]) in pixmap
+                .data_mut()
+                .iter_mut()
+                .zip(data.data().as_chunks::<4>().0)
             {
                 *pixel = PremulRgba8 { r, g, b, a };
             }
