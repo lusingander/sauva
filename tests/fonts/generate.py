@@ -86,7 +86,7 @@ def make_font(family="Sauva Outline", dotted_circle=True):
 
 def make_color_font(version):
     from fontTools.colorLib.builder import buildCOLR, buildCPAL
-    from fontTools.ttLib.tables.otTables import PaintFormat
+    from fontTools.ttLib.tables.otTables import CompositeMode, PaintFormat
 
     font = make_font(f"Sauva COLR {version}")
     layers = {
@@ -122,6 +122,10 @@ def make_color_font(version):
             "A": {"Format": PaintFormat.PaintColrLayers,
                   "Layers": [gradient, paint("color.right", 1), paint("color.context", 0xFFFF)]},
             "overhang": paint("color.context", 0xFFFF),
+            "seal": {"Format": PaintFormat.PaintComposite,
+                     "SourcePaint": paint("color.right", 0),
+                     "BackdropPaint": paint("color.right", 0xFFFF),
+                     "CompositeMode": CompositeMode.SRC_OUT},
         }
     font["COLR"] = buildCOLR(colors, version=version, glyphMap=font.getReverseGlyphMap())
     return font

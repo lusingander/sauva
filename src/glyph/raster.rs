@@ -162,23 +162,26 @@ pub fn rasterize_run(
             AlphaColor::from_rgba8(255, 255, 255, 255)
         };
         let coverage = draw_glyph(font, &plan, pixels_per_em, coverage_color, &mut resources)?;
-        let Some(crop) = pixmap_bounds(&coverage) else {
+        let actual = if plan.colored && a != 255 && plan.bitmap.is_none() {
+            Some(draw_glyph(
+                font,
+                &plan,
+                pixels_per_em,
+                AlphaColor::from_rgba8(r, g, b, a),
+                &mut resources,
+            )?)
+        } else {
+            None
+        };
+        let image = actual.as_ref().unwrap_or(&coverage);
+        // Compositing can reveal ink when the context color becomes transparent.
+        // Use opaque coverage only when the configured result has no visible ink.
+        let Some(crop) = pixmap_bounds(image).or_else(|| pixmap_bounds(&coverage)) else {
             continue;
         };
         let pixels = if plan.colored {
-            let image = if a == 255 || plan.bitmap.is_some() {
-                coverage
-            } else {
-                draw_glyph(
-                    font,
-                    &plan,
-                    pixels_per_em,
-                    AlphaColor::from_rgba8(r, g, b, a),
-                    &mut resources,
-                )?
-            };
             RasterizedPixels::Color(
-                crop_pixels(&image, crop)
+                crop_pixels(image, crop)
                     .flat_map(|pixel| {
                         let alpha = u32::from(pixel.a);
                         let straight = |channel: u8| {

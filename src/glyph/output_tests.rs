@@ -180,6 +180,31 @@ fn colrv1_gradient_has_interpolated_palette_colors() {
 }
 
 #[rstest]
+#[case(0, 255)]
+#[case(128, 127)]
+fn colrv1_compositing_can_reveal_pixels_when_foreground_opacity_decreases(
+    #[case] foreground_alpha: u8,
+    #[case] expected_alpha: u8,
+) {
+    let settings = GlyphPreviewSettings {
+        fg: RgbaColor::rgba(0, 255, 0, foreground_alpha),
+        ..GlyphPreviewSettings::default()
+    };
+    let image = render(
+        &mut renderer(COLR1, settings),
+        0x3d000,
+        CanvasSize::new(125, 125).unwrap(),
+    );
+    assert!(
+        image
+            .rgba()
+            .as_chunks::<4>()
+            .0
+            .contains(&[255, 0, 0, expected_alpha])
+    );
+}
+
+#[rstest]
 #[case(COLR0)]
 #[case(COLR1)]
 #[case(OUTLINE)]
