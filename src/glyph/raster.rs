@@ -3,8 +3,11 @@ use std::sync::Arc;
 use skrifa::{
     FontRef, MetadataProvider,
     bitmap::{BitmapData, BitmapFormat, BitmapGlyph, Origin},
-    instance::Size,
-    raw::types::GlyphId,
+    instance::{LocationRef, Size},
+    raw::{
+        TableProvider,
+        types::{GlyphId, Tag},
+    },
     string::StringId,
 };
 use vello_cpu::{
@@ -87,7 +90,7 @@ pub fn rasterize_run(
         let y = positioned.y * scale;
         let color = face.color_glyphs().get(id).is_some();
         let bitmap_glyph = (!color)
-            .then(|| bitmaps.glyph_for_size(Size::new(pixels_per_em), id))
+            .then(|| bitmap_for_size(&face, pixels_per_em, id))
             .flatten()
             // Prefer scalable outlines to embedded monochrome strikes.
             .filter(|bitmap| !matches!(bitmap.data, BitmapData::Mask(_)));
@@ -220,6 +223,60 @@ fn pixel_bounds(left: f32, top: f32, width: f32, height: f32) -> RunBounds {
         right: ((left + width).ceil() as i32).saturating_add(2),
         bottom: ((top + height).ceil() as i32).saturating_add(2),
     }
+}
+
+fn bitmap_for_size<'a>(font: &FontRef<'a>, ppem: f32, id: GlyphId) -> Option<BitmapGlyph<'a>> {
+    let bitmaps = font.bitmap_strikes();
+    if bitmaps.format() != Some(BitmapFormat::Sbix) {
+        return bitmaps.glyph_for_size(Size::new(ppem), id);
+    }
+    let sbix = font.sbix().ok()?;
+    bitmaps
+        .iter()
+        .enumerate()
+        .filter_map(|(index, strike)| {
+            strike.get(id).or_else(|| {
+                // Skrifa currently reads PNG entries only. Preserve sbix's single
+                // reference form without following chains or cycles.
+                let raw = sbix.strikes().get(index).ok()?;
+                let glyph = raw.glyph_data(id).ok()??;
+                if glyph.graphic_type() != Tag::new(b"dupe") {
+                    return None;
+                }
+                let target = u16::from_be_bytes(glyph.data().get(..2)?.try_into().ok()?);
+                let mut bitmap = strike.get(GlyphId::new(u32::from(target)))?;
+                let metrics = font.glyph_metrics(Size::unscaled(), LocationRef::default());
+                let outline = font
+                    .loca(None)
+                    .ok()
+                    .and_then(|loca| loca.get(id, &font.glyf().ok()?)?.into_glyph())
+                    .filter(|glyph| glyph.number_of_contours() != 0);
+                let (bearing_x, bearing_y) = outline
+                    .map(|glyph| {
+                        (
+                            metrics.left_side_bearing(id).unwrap_or_default(),
+                            f32::from(glyph.y_min()),
+                        )
+                    })
+                    .unwrap_or_default();
+                bitmap.bearing_x = bearing_x;
+                bitmap.bearing_y = bearing_y;
+                Some(bitmap)
+            })
+        })
+        .fold(None, |best: Option<BitmapGlyph<'a>>, candidate| {
+            let Some(current) = best else {
+                return Some(candidate);
+            };
+            let size = candidate.ppem_y;
+            if (size >= ppem && size < current.ppem_y)
+                || (current.ppem_y < ppem && size > current.ppem_y)
+            {
+                Some(candidate)
+            } else {
+                Some(current)
+            }
+        })
 }
 
 fn bitmap_rect(

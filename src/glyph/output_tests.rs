@@ -346,3 +346,24 @@ fn corrupt_embedded_png_is_reported_as_a_rendering_error() {
         Err(GlyphRenderError::FontProcessingFailed)
     ));
 }
+
+#[test]
+fn sbix_references_reuse_bitmap_pixels_and_cycles_do_not_render() {
+    let mut renderer = renderer(
+        include_bytes!("../../tests/fonts/sbix-dupe.ttf"),
+        GlyphPreviewSettings::default(),
+    );
+    let size = CanvasSize::new(160, 120).unwrap();
+    let original = render(&mut renderer, 0x41, size);
+    let duplicate = render(&mut renderer, 0x42, size);
+    assert!(
+        duplicate.rgba() == original.rgba(),
+        "original bounds {:?}, duplicate bounds {:?}",
+        visible_bounds(size, original.rgba()),
+        visible_bounds(size, duplicate.rgba())
+    );
+    let cycle = renderer
+        .render(CodePoint::new(0x57).unwrap(), size)
+        .unwrap();
+    assert_eq!(cycle, GlyphPreview::Blank);
+}

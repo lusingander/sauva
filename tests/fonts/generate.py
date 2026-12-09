@@ -156,11 +156,16 @@ def make_bitmap_font(kind):
     font = make_font(f"Sauva {kind}")
     if kind != "cbdt-mask":
         font["glyf"]["A"] = TTGlyphPen(None).glyph()
-    if kind == "sbix":
+    if kind.startswith("sbix"):
         table = newTable("sbix")
         strike = Strike(ppem=16)
         strike.glyphs["A"] = Glyph(glyphName="A", originOffsetX=-2, originOffsetY=-3,
                                     graphicType="png ", imageData=bitmap_png())
+        if kind == "sbix-dupe":
+            font["glyf"]["overhang"] = TTGlyphPen(None).glyph()
+            font["glyf"]["wide"] = TTGlyphPen(None).glyph()
+            strike.glyphs["overhang"] = Glyph(glyphName="overhang", referenceGlyphName="A", graphicType="dupe")
+            strike.glyphs["wide"] = Glyph(glyphName="wide", referenceGlyphName="wide", graphicType="dupe")
         table.strikes = {16: strike}
         font["sbix"] = table
     else:
@@ -218,5 +223,5 @@ if __name__ == "__main__":
     collection.save(ROOT / "collection.ttc")
     for version in [0, 1]:
         make_color_font(version).save(ROOT / f"colr{version}.ttf")
-    for kind in ["sbix", "cbdt-png", "cbdt-bgra", "cbdt-mask"]:
+    for kind in ["sbix", "sbix-dupe", "cbdt-png", "cbdt-bgra", "cbdt-mask"]:
         make_bitmap_font(kind).save(ROOT / f"{kind}.ttf")
