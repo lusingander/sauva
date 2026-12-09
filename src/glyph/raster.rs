@@ -61,11 +61,11 @@ impl RunBounds {
     }
 }
 
-struct GlyphPlan {
+struct GlyphPlan<'a> {
     glyph: Glyph,
     bounds: RunBounds,
     colored: bool,
-    bitmap: Option<(Arc<Pixmap>, Rect)>,
+    bitmap: Option<(BitmapGlyph<'a>, Rect)>,
 }
 
 pub fn rasterize_run(
@@ -97,7 +97,7 @@ pub fn rasterize_run(
         let mut bitmap = None;
         let bounds = if let Some(source) = &bitmap_glyph {
             let rect = bitmap_rect(source, x, y, scale, pixels_per_em, apple_emoji);
-            bitmap = Some((Arc::new(decode_bitmap(source)?), rect));
+            bitmap = Some((source.clone(), rect));
             pixel_bounds(
                 rect.x0 as f32,
                 rect.y0 as f32,
@@ -343,7 +343,7 @@ fn decode_bitmap(bitmap: &BitmapGlyph<'_>) -> Result<Pixmap, GlyphRenderError> {
 
 fn draw_glyph(
     font: &LoadedFont,
-    plan: &GlyphPlan,
+    plan: &GlyphPlan<'_>,
     ppem: f32,
     color: AlphaColor<Srgb>,
     resources: &mut Resources,
@@ -351,7 +351,8 @@ fn draw_glyph(
     let width = plan.bounds.width() as u16;
     let height = plan.bounds.height() as u16;
     let mut context = RenderContext::new(width, height);
-    if let Some((pixmap, rect)) = &plan.bitmap {
+    if let Some((source, rect)) = &plan.bitmap {
+        let pixmap = Arc::new(decode_bitmap(source)?);
         context.set_transform(
             Affine::translate((
                 rect.x0 - f64::from(plan.bounds.left),
@@ -362,7 +363,7 @@ fn draw_glyph(
             ),
         );
         context.set_paint(Image {
-            image: ImageSource::Pixmap(Arc::clone(pixmap)),
+            image: ImageSource::Pixmap(Arc::clone(&pixmap)),
             sampler: Default::default(),
         });
         context.fill_rect(&Rect::new(
