@@ -35,8 +35,8 @@ toml = "1.2.3"
 tui-input = { version = "0.15.5", default-features = false, features = ["crossterm"] }
 umbra = "0.6.0"
 # Keep algorithm data aligned with the bundled UCD; update these together.
-unicode-normalization = "=0.1.25"
-unicode-segmentation = "=1.13.3"
+unicode-normalization = "=0.1.26"
+unicode-segmentation = "=1.14.0"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 core-foundation = "0.10.1"
