@@ -28,6 +28,7 @@ png = "0.18.1"
 ratatui = { version = "0.30.2", default-features = false, features = ["crossterm_0_29", "serde"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+skrifa = { version = "0.50.0", default-features = false, features = ["std"] }
 smart-default = "0.7.1"
 swash = "0.2.10"
 tempfile = "3.27.0"

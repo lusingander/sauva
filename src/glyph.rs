@@ -328,7 +328,8 @@ impl GlyphRenderer {
         let scale_context = &mut self.scale_context;
         let fg = self.settings.fg;
         fonts
-            .with_font(font, |font| {
+            .with_face_data(font, |data, index| {
+                let font = FontRef::from_index(data, index as usize)?;
                 rasterize_run(
                     shape_context,
                     scale_context,

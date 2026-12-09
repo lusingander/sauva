@@ -1,5 +1,7 @@
 use fontdb::{Database, Family, Query};
 
+use crate::glyph::font;
+
 pub fn default_font(database: &Database) -> Option<fontdb::ID> {
     database.query(&Query {
         families: &[Family::SansSerif],
@@ -41,11 +43,7 @@ pub fn supports(
 ) -> bool {
     database
         .with_face_data(id, |data, index| {
-            let Some(font) = swash::FontRef::from_index(data, index as usize) else {
-                return false;
-            };
-            font.charmap().map(character) != 0
-                && (!needs_dotted_circle || font.charmap().map('\u{25cc}') != 0)
+            font::supports(data, index, character, needs_dotted_circle)
         })
         .unwrap_or(false)
 }

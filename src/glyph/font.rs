@@ -3,7 +3,7 @@ pub mod platform;
 use std::{collections::HashSet, sync::Arc};
 
 use fontdb::{Database, Family, Query};
-use swash::{FontRef, StringId};
+use skrifa::{FontRef, MetadataProvider, string::StringId};
 
 use crate::glyph::{
     GlyphRenderError, font::platform::PlatformFontResolver, settings::GlyphPreviewSettings,
@@ -92,23 +92,28 @@ impl FontCollection {
             .filter(|font| self.supports(font, character, needs_dotted_circle))
     }
 
-    pub fn with_font<T>(
+    pub fn with_face_data<T>(
         &self,
         font: &ResolvedFont,
-        operation: impl FnOnce(FontRef<'_>) -> T,
+        operation: impl FnOnce(&[u8], u32) -> T,
     ) -> Option<T> {
-        self.database.with_face_data(font.handle.0, |data, index| {
-            FontRef::from_index(data, index as usize).map(operation)
-        })?
+        self.database.with_face_data(font.handle.0, operation)
     }
 
     fn supports(&self, font: &ResolvedFont, character: char, needs_dotted_circle: bool) -> bool {
-        self.with_font(font, |font| {
-            font.charmap().map(character) != 0
-                && (!needs_dotted_circle || font.charmap().map('\u{25cc}') != 0)
+        self.with_face_data(font, |data, index| {
+            supports(data, index, character, needs_dotted_circle)
         })
         .unwrap_or(false)
     }
+}
+
+pub fn supports(data: &[u8], index: u32, character: char, needs_dotted_circle: bool) -> bool {
+    let Ok(font) = FontRef::from_index(data, index) else {
+        return false;
+    };
+    let charmap = font.charmap();
+    charmap.map(character).is_some() && (!needs_dotted_circle || charmap.map('\u{25cc}').is_some())
 }
 
 fn query_families(database: &Database, families: &[String]) -> Vec<ResolvedFont> {
@@ -147,13 +152,7 @@ fn font_info(database: &Database, id: fontdb::ID) -> Arc<FontInfo> {
     }
     .to_owned();
     let version = database
-        .with_face_data(id, |data, index| {
-            FontRef::from_index(data, index as usize).and_then(|font| {
-                font.localized_strings()
-                    .find_by_id(StringId::Version, None)
-                    .map(|version| version.chars().collect::<String>())
-            })
-        })
+        .with_face_data(id, |data, index| font_version(data, index))
         .flatten();
 
     Arc::new(FontInfo {
@@ -161,6 +160,14 @@ fn font_info(database: &Database, id: fontdb::ID) -> Arc<FontInfo> {
         style,
         version,
     })
+}
+
+fn font_version(data: &[u8], index: u32) -> Option<String> {
+    FontRef::from_index(data, index)
+        .ok()?
+        .localized_strings(StringId::VERSION_STRING)
+        .english_or_first()
+        .map(|version| version.to_string())
 }
 
 pub fn fixture_font_info() -> Arc<FontInfo> {
@@ -173,7 +180,35 @@ pub fn fixture_font_info() -> Arc<FontInfo> {
 
 #[cfg(test)]
 mod tests {
+    use rstest::rstest;
+
+    use super::{font_version, supports};
     use crate::glyph::{font::FontCollection, settings::GlyphPreviewSettings};
+
+    #[rstest]
+    #[case(include_bytes!("../../tests/fonts/outline.ttf"), 0, true)]
+    #[case(include_bytes!("../../tests/fonts/collection.ttc"), 0, false)]
+    #[case(include_bytes!("../../tests/fonts/collection.ttc"), 1, true)]
+    fn reads_character_coverage_and_version_for_the_selected_face(
+        #[case] data: &[u8],
+        #[case] index: u32,
+        #[case] dotted_circle: bool,
+    ) {
+        assert!(supports(data, index, 'A', false));
+        assert!(supports(data, index, '\u{3d000}', false));
+        assert!(!supports(data, index, '\u{10ffff}', false));
+        assert_eq!(supports(data, index, '\u{301}', true), dotted_circle);
+        assert_eq!(font_version(data, index).as_deref(), Some("Version 1.250"));
+    }
+
+    #[rstest]
+    #[case(b"invalid", 0)]
+    #[case(include_bytes!("../../tests/fonts/outline.ttf"), 1)]
+    #[case(include_bytes!("../../tests/fonts/collection.ttc"), 2)]
+    fn rejects_invalid_font_data_and_face_indices(#[case] data: &[u8], #[case] index: u32) {
+        assert!(!supports(data, index, 'A', false));
+        assert_eq!(font_version(data, index), None);
+    }
 
     #[test]
     fn missing_configured_families_are_skipped() {
