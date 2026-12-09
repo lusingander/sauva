@@ -369,37 +369,22 @@ mod tests {
 
     use super::*;
 
+    #[rustfmt::skip]
     #[rstest]
     #[case::exact("CAT", "CAT", Some(SearchNameMatchKind::Exact))]
     #[case::prefix_word("CAT FACE", "CAT", Some(SearchNameMatchKind::Prefix))]
-    #[case::prefix_partial_word(
-        "ARROWHEAD-SHAPED POINTER",
-        "ARROW",
-        Some(SearchNameMatchKind::Prefix)
-    )]
+    #[case::prefix_partial_word("ARROWHEAD-SHAPED POINTER", "ARROW", Some(SearchNameMatchKind::Prefix))]
     #[case::spaces("CRYING CAT FACE", "CAT", Some(SearchNameMatchKind::Word))]
     #[case::hyphens("NON-BREAKING-HYPHEN", "BREAKING", Some(SearchNameMatchKind::Word))]
     #[case::space_and_hyphen("BLACK HEART-SHAPED EYES", "HEART", Some(SearchNameMatchKind::Word))]
-    #[case::hyphen_and_space(
-        "ZERO WIDTH NON-JOINER TEST",
-        "JOINER",
-        Some(SearchNameMatchKind::Word)
-    )]
+    #[case::hyphen_and_space("ZERO WIDTH NON-JOINER TEST", "JOINER", Some(SearchNameMatchKind::Word))]
     #[case::space_and_end("YI SYLLABLE CAT", "CAT", Some(SearchNameMatchKind::Word))]
     #[case::hyphen_and_end("ZERO WIDTH NON-JOINER", "JOINER", Some(SearchNameMatchKind::Word))]
-    #[case::phrase(
-        "COMBINING RIGHTWARDS ARROW ABOVE",
-        "RIGHTWARDS ARROW",
-        Some(SearchNameMatchKind::Word)
-    )]
+    #[case::phrase("COMBINING RIGHTWARDS ARROW ABOVE", "RIGHTWARDS ARROW", Some(SearchNameMatchKind::Word))]
     #[case::later_word("BOBCAT CAT FACE", "CAT", Some(SearchNameMatchKind::Word))]
     #[case::overlapping_phrase("BOBCAT-CAT-CAT", "CAT-CAT", Some(SearchNameMatchKind::Word))]
     #[case::within_word("MULTIPLICATION SIGN", "CAT", Some(SearchNameMatchKind::Substring))]
-    #[case::left_boundary_only(
-        "MODIFIER LETTER LEFT ARROWHEAD",
-        "ARROW",
-        Some(SearchNameMatchKind::Substring)
-    )]
+    #[case::left_boundary_only("MODIFIER LETTER LEFT ARROWHEAD", "ARROW", Some(SearchNameMatchKind::Substring))]
     #[case::right_boundary_only("BOBCAT FACE", "CAT", Some(SearchNameMatchKind::Substring))]
     #[case::punctuation("CRYING(CAT)FACE", "CAT", Some(SearchNameMatchKind::Substring))]
     #[case::no_match("DOG FACE", "CAT", None)]
