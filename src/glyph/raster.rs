@@ -1,0 +1,331 @@
+use skrifa::{
+    FontRef, MetadataProvider,
+    bitmap::{BitmapFormat, BitmapGlyph, Origin},
+    instance::Size,
+    raw::types::GlyphId,
+    string::StringId,
+};
+use vello_cpu::{
+    Glyph, Pixmap, RenderContext, Resources,
+    color::{AlphaColor, Srgb},
+};
+
+use crate::glyph::{
+    GlyphRenderError, MAX_CANVAS_DIMENSION, MAX_CANVAS_PIXELS, font::LoadedFont,
+    settings::RgbaColor, shape::ShapedRun,
+};
+
+#[derive(Debug, Clone)]
+pub struct RasterizedGlyph {
+    pub left: i32,
+    pub top: i32,
+    pub width: u32,
+    pub height: u32,
+    pub pixels: RasterizedPixels,
+}
+
+#[derive(Debug, Clone)]
+pub enum RasterizedPixels {
+    Mask(Vec<u8>),
+    Color(Vec<u8>),
+}
+
+#[derive(Debug, Clone)]
+pub struct RasterizedRun {
+    pub glyphs: Vec<RasterizedGlyph>,
+    pub advance: f32,
+    pub bounds: RunBounds,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct RunBounds {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+impl RunBounds {
+    pub fn width(self) -> u32 {
+        self.right.saturating_sub(self.left) as u32
+    }
+
+    pub fn height(self) -> u32 {
+        self.bottom.saturating_sub(self.top) as u32
+    }
+}
+
+struct GlyphPlan {
+    glyph: Glyph,
+    bounds: RunBounds,
+    colored: bool,
+}
+
+pub fn rasterize_run(
+    font: &LoadedFont,
+    shaped: &ShapedRun,
+    pixels_per_em: f32,
+    fg: RgbaColor,
+) -> Result<Option<RasterizedRun>, GlyphRenderError> {
+    let face = FontRef::from_index(&font.data, font.index)
+        .map_err(|_| GlyphRenderError::FontProcessingFailed)?;
+    let scale = pixels_per_em / shaped.units_per_em;
+    let bitmaps = face.bitmap_strikes();
+    let apple_emoji = bitmaps.format() == Some(BitmapFormat::Sbix)
+        && face
+            .localized_strings(StringId::POSTSCRIPT_NAME)
+            .any(|name| name.chars().eq("AppleColorEmoji".chars()));
+    let metrics = font.shaping.glyph_metrics();
+    let mut plans = Vec::new();
+    for positioned in &shaped.glyphs {
+        let id = GlyphId::new(positioned.id);
+        let x = positioned.x * scale;
+        let y = positioned.y * scale;
+        let color = face.color_glyphs().get(id).is_some();
+        let bitmap = (!color)
+            .then(|| bitmaps.glyph_for_size(Size::new(pixels_per_em), id))
+            .flatten();
+        let bounds = if let Some(bitmap) = &bitmap {
+            bitmap_bounds(bitmap, x, y, scale, pixels_per_em, apple_emoji)
+        } else {
+            let order = if color {
+                harfrust::font::glyph::GlyphSourceOrder::COLOR
+            } else {
+                harfrust::font::glyph::GlyphSourceOrder::OUTLINES
+            };
+            let Some(extents) = metrics.with_extents_source_order(order).extents(id) else {
+                continue;
+            };
+            pixel_bounds(
+                x + extents.x_bearing * scale,
+                y - extents.y_bearing * scale,
+                extents.width * scale,
+                extents.height * scale,
+            )
+        };
+        if bounds.width() == 0 || bounds.height() == 0 {
+            continue;
+        }
+        plans.push(GlyphPlan {
+            glyph: Glyph {
+                id: positioned.id,
+                x,
+                y,
+            },
+            bounds,
+            colored: color || bitmap.is_some(),
+        });
+    }
+    let Some(bounds) = union_bounds(plans.iter().map(|plan| plan.bounds)) else {
+        return Ok(None);
+    };
+    let advance = shaped.advance * scale;
+    // Measure before allocating: unusually wide glyphs must be fitted first.
+    if bounds.width() > u32::from(MAX_CANVAS_DIMENSION)
+        || bounds.height() > u32::from(MAX_CANVAS_DIMENSION)
+        || u64::from(bounds.width()) * u64::from(bounds.height()) > MAX_CANVAS_PIXELS as u64
+    {
+        return Ok(Some(RasterizedRun {
+            glyphs: Vec::new(),
+            advance,
+            bounds,
+        }));
+    }
+
+    // Keep caches for this run and its constituent glyphs, without retaining an
+    // unbounded collection of outline data as the user browses different fonts.
+    let mut resources = Resources::new();
+    let mut glyphs = Vec::new();
+    for plan in plans {
+        let [r, g, b, a] = fg.channels();
+        let coverage_color = if plan.colored {
+            AlphaColor::from_rgba8(r, g, b, 255)
+        } else {
+            AlphaColor::from_rgba8(255, 255, 255, 255)
+        };
+        let coverage = draw_glyph(font, &plan, pixels_per_em, coverage_color, &mut resources)?;
+        let Some(crop) = pixmap_bounds(&coverage) else {
+            continue;
+        };
+        let pixels = if plan.colored {
+            let image = if a == 255 {
+                coverage
+            } else {
+                draw_glyph(
+                    font,
+                    &plan,
+                    pixels_per_em,
+                    AlphaColor::from_rgba8(r, g, b, a),
+                    &mut resources,
+                )?
+            };
+            RasterizedPixels::Color(
+                crop_pixels(&image, crop)
+                    .flat_map(|pixel| {
+                        let alpha = u32::from(pixel.a);
+                        let straight = |channel: u8| {
+                            if alpha == 0 {
+                                0
+                            } else {
+                                ((u32::from(channel) * 255 + alpha / 2) / alpha).min(255) as u8
+                            }
+                        };
+                        [
+                            straight(pixel.r),
+                            straight(pixel.g),
+                            straight(pixel.b),
+                            pixel.a,
+                        ]
+                    })
+                    .collect(),
+            )
+        } else {
+            RasterizedPixels::Mask(crop_pixels(&coverage, crop).map(|pixel| pixel.a).collect())
+        };
+        glyphs.push(RasterizedGlyph {
+            left: plan.bounds.left + crop.left,
+            top: plan.bounds.top + crop.top,
+            width: crop.width(),
+            height: crop.height(),
+            pixels,
+        });
+    }
+    Ok(rasterized_bounds(&glyphs).map(|bounds| RasterizedRun {
+        glyphs,
+        advance,
+        bounds,
+    }))
+}
+
+fn pixel_bounds(left: f32, top: f32, width: f32, height: f32) -> RunBounds {
+    // Allow for antialiasing and vertical grid fitting outside unhinted bounds.
+    RunBounds {
+        left: (left.floor() as i32).saturating_sub(2),
+        top: (top.floor() as i32).saturating_sub(2),
+        right: ((left + width).ceil() as i32).saturating_add(2),
+        bottom: ((top + height).ceil() as i32).saturating_add(2),
+    }
+}
+
+fn bitmap_bounds(
+    bitmap: &BitmapGlyph<'_>,
+    x: f32,
+    y: f32,
+    scale: f32,
+    ppem: f32,
+    apple_emoji: bool,
+) -> RunBounds {
+    let sx = ppem / bitmap.ppem_x;
+    let sy = ppem / bitmap.ppem_y;
+    let outer_x = if apple_emoji {
+        0.0
+    } else {
+        bitmap.bearing_x * scale
+    };
+    let outer_y = if apple_emoji {
+        ppem / 8.0
+    } else {
+        -bitmap.bearing_y * scale
+    };
+    let origin_y = if bitmap.placement_origin == Origin::BottomLeft {
+        -(bitmap.height as f32)
+    } else {
+        0.0
+    };
+    pixel_bounds(
+        x + outer_x + bitmap.inner_bearing_x * sx,
+        y + outer_y + (origin_y - bitmap.inner_bearing_y) * sy,
+        bitmap.width as f32 * sx,
+        bitmap.height as f32 * sy,
+    )
+}
+
+fn draw_glyph(
+    font: &LoadedFont,
+    plan: &GlyphPlan,
+    ppem: f32,
+    color: AlphaColor<Srgb>,
+    resources: &mut Resources,
+) -> Result<Pixmap, GlyphRenderError> {
+    let width = plan.bounds.width() as u16;
+    let height = plan.bounds.height() as u16;
+    let mut context = RenderContext::new(width, height);
+    context.set_paint(color);
+    context
+        .glyph_run(resources, &font.drawing)
+        .font_size(ppem)
+        .hint(true)
+        .fill_glyphs(
+            [Glyph {
+                id: plan.glyph.id,
+                x: plan.glyph.x - plan.bounds.left as f32,
+                y: plan.glyph.y - plan.bounds.top as f32,
+            }]
+            .into_iter(),
+        )
+        .map_err(|_| GlyphRenderError::FontProcessingFailed)?;
+    let mut pixmap = Pixmap::new(width, height);
+    context.flush();
+    context.render(&mut pixmap, resources);
+    Ok(pixmap)
+}
+
+fn pixmap_bounds(pixmap: &Pixmap) -> Option<RunBounds> {
+    union_bounds(
+        pixmap
+            .data()
+            .iter()
+            .enumerate()
+            .filter(|(_, pixel)| pixel.a != 0)
+            .map(|(index, _)| {
+                let x = (index % usize::from(pixmap.width())) as i32;
+                let y = (index / usize::from(pixmap.width())) as i32;
+                RunBounds {
+                    left: x,
+                    top: y,
+                    right: x + 1,
+                    bottom: y + 1,
+                }
+            }),
+    )
+}
+
+fn crop_pixels(
+    pixmap: &Pixmap,
+    bounds: RunBounds,
+) -> impl Iterator<Item = &vello_cpu::color::PremulRgba8> {
+    (bounds.top..bounds.bottom).flat_map(move |y| {
+        let start = y as usize * usize::from(pixmap.width()) + bounds.left as usize;
+        pixmap.data()[start..start + bounds.width() as usize].iter()
+    })
+}
+
+fn union_bounds(bounds: impl Iterator<Item = RunBounds>) -> Option<RunBounds> {
+    bounds.reduce(|a, b| RunBounds {
+        left: a.left.min(b.left),
+        top: a.top.min(b.top),
+        right: a.right.max(b.right),
+        bottom: a.bottom.max(b.bottom),
+    })
+}
+
+fn rasterized_bounds(glyphs: &[RasterizedGlyph]) -> Option<RunBounds> {
+    glyphs.iter().fold(None, |bounds, glyph| {
+        let right = glyph.left.saturating_add(glyph.width as i32);
+        let bottom = glyph.top.saturating_add(glyph.height as i32);
+        Some(match bounds {
+            Some(current) => RunBounds {
+                left: current.left.min(glyph.left),
+                top: current.top.min(glyph.top),
+                right: current.right.max(right),
+                bottom: current.bottom.max(bottom),
+            },
+            None => RunBounds {
+                left: glyph.left,
+                top: glyph.top,
+                right,
+                bottom,
+            },
+        })
+    })
+}

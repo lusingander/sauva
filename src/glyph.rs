@@ -1,22 +1,21 @@
 pub mod cache;
 pub mod font;
+pub mod raster;
 pub mod runtime;
 pub mod settings;
 pub mod shape;
 
-use std::{fmt, sync::Arc};
+#[cfg(test)]
+mod output_tests;
 
-use swash::{
-    FontRef,
-    scale::{Render, ScaleContext, Source, StrikeWith, image::Content},
-    zeno::{Format, Vector},
-};
+use std::{fmt, sync::Arc};
 
 use crate::{
     glyph::{
         font::{FontCollection, FontInfo},
+        raster::{RasterizedPixels, RasterizedRun, rasterize_run},
         settings::{GlyphPreviewSettings, RgbaColor},
-        shape::{GlyphShaper, ShapedRun},
+        shape::GlyphShaper,
     },
     unicode::{CodePoint, GeneralCategory, UnicodeDatabase},
 };
@@ -183,50 +182,9 @@ impl GlyphPreview {
     }
 }
 
-#[derive(Debug, Clone)]
-struct RasterizedGlyph {
-    left: i32,
-    top: i32,
-    width: u32,
-    height: u32,
-    pixels: RasterizedPixels,
-}
-
-#[derive(Debug, Clone)]
-enum RasterizedPixels {
-    Mask(Vec<u8>),
-    Color(Vec<u8>),
-}
-
-#[derive(Debug, Clone)]
-struct RasterizedRun {
-    glyphs: Vec<RasterizedGlyph>,
-    advance: f32,
-    bounds: RunBounds,
-}
-
-#[derive(Debug, Clone, Copy)]
-struct RunBounds {
-    left: i32,
-    top: i32,
-    right: i32,
-    bottom: i32,
-}
-
-impl RunBounds {
-    fn width(self) -> u32 {
-        self.right.saturating_sub(self.left) as u32
-    }
-
-    fn height(self) -> u32 {
-        self.bottom.saturating_sub(self.top) as u32
-    }
-}
-
 pub struct GlyphRenderer {
     fonts: FontCollection,
     shaper: GlyphShaper,
-    scale_context: ScaleContext,
     settings: GlyphPreviewSettings,
 }
 
@@ -236,7 +194,6 @@ impl GlyphRenderer {
         Ok(Self {
             fonts,
             shaper: GlyphShaper::default(),
-            scale_context: ScaleContext::new(),
             settings,
         })
     }
@@ -263,19 +220,10 @@ impl GlyphRenderer {
         let shaped = self
             .shaper
             .shape(&loaded.shaping, code_point, insert_dotted_circle)?;
-        let font_ref = FontRef::from_index(&loaded.data, loaded.index as usize)
-            .ok_or(GlyphRenderError::FontProcessingFailed)?;
-
         let available_width = padded_extent(size.width());
         let available_height = padded_extent(size.height());
         let mut pixels_per_em = f32::from(size.width().min(size.height())) * INITIAL_EM_FRACTION;
-        let mut run = rasterize_run(
-            &mut self.scale_context,
-            font_ref,
-            &shaped,
-            pixels_per_em,
-            self.settings.fg,
-        );
+        let mut run = rasterize_run(&loaded, &shaped, pixels_per_em, self.settings.fg)?;
 
         for _ in 0..MAX_FIT_ATTEMPTS {
             let Some(current) = run.as_ref() else {
@@ -290,13 +238,7 @@ impl GlyphRenderer {
             let width_scale = available_width as f32 / layout_width.max(1) as f32;
             let height_scale = available_height as f32 / layout_height.max(1) as f32;
             pixels_per_em *= width_scale.min(height_scale) * FIT_SAFETY_FACTOR;
-            run = rasterize_run(
-                &mut self.scale_context,
-                font_ref,
-                &shaped,
-                pixels_per_em,
-                self.settings.fg,
-            );
+            run = rasterize_run(&loaded, &shaped, pixels_per_em, self.settings.fg)?;
         }
 
         let Some(run) = run else {
@@ -313,93 +255,6 @@ impl GlyphRenderer {
             GlyphPreview::Ready(image)
         })
     }
-}
-
-fn rasterize_run(
-    scale_context: &mut ScaleContext,
-    font: FontRef<'_>,
-    shaped: &ShapedRun,
-    pixels_per_em: f32,
-    fg: RgbaColor,
-) -> Option<RasterizedRun> {
-    let scale = pixels_per_em / shaped.units_per_em;
-    let mut rasterized = Vec::new();
-    let mut scaler = scale_context
-        .builder(font)
-        .size(pixels_per_em)
-        .hint(true)
-        .build();
-    let mut renderer = Render::new(&[
-        Source::ColorOutline(0),
-        Source::ColorBitmap(StrikeWith::BestFit),
-        Source::Outline,
-    ]);
-    renderer.format(Format::Alpha);
-    renderer.default_color(fg.channels());
-
-    for glyph in &shaped.glyphs {
-        let x = glyph.x * scale;
-        let y = -glyph.y * scale;
-        renderer.offset(Vector::new(x.fract(), y.fract()));
-        let Some(image) = renderer.render(&mut scaler, glyph.id as u16) else {
-            continue;
-        };
-        let pixels = match image.content {
-            Content::Mask if image.data.iter().any(|&alpha| alpha != 0) => {
-                RasterizedPixels::Mask(image.data)
-            }
-            Content::Color
-                if image
-                    .data
-                    .as_chunks::<4>()
-                    .0
-                    .iter()
-                    .any(|channels| channels[3] != 0) =>
-            {
-                RasterizedPixels::Color(image.data)
-            }
-            Content::Mask | Content::Color | Content::SubpixelMask => continue,
-        };
-
-        let left = x.floor() as i32 + image.placement.left;
-        let top = -(y.floor() as i32 + image.placement.top);
-        rasterized.push(RasterizedGlyph {
-            left,
-            top,
-            width: image.placement.width,
-            height: image.placement.height,
-            pixels,
-        });
-    }
-
-    let bounds = rasterized_bounds(&rasterized)?;
-
-    Some(RasterizedRun {
-        glyphs: rasterized,
-        advance: shaped.advance * scale,
-        bounds,
-    })
-}
-
-fn rasterized_bounds(glyphs: &[RasterizedGlyph]) -> Option<RunBounds> {
-    glyphs.iter().fold(None, |bounds, glyph| {
-        let right = glyph.left.saturating_add(glyph.width as i32);
-        let bottom = glyph.top.saturating_add(glyph.height as i32);
-        Some(match bounds {
-            Some(current) => RunBounds {
-                left: current.left.min(glyph.left),
-                top: current.top.min(glyph.top),
-                right: current.right.max(right),
-                bottom: current.bottom.max(bottom),
-            },
-            None => RunBounds {
-                left: glyph.left,
-                top: glyph.top,
-                right,
-                bottom,
-            },
-        })
-    })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -564,11 +419,11 @@ mod tests {
     use crate::{
         glyph::{
             CanvasSize, CanvasSizeError, GlyphPreview, GlyphRenderer, MAX_CANVAS_DIMENSION,
-            MAX_CANVAS_PIXELS, PixelBounds, RasterizedGlyph, RasterizedPixels, RasterizedRun,
-            RunBounds, blend_rgba,
+            MAX_CANVAS_PIXELS, PixelBounds, blend_rgba,
             cache::GlyphCache,
             compose_run,
             font::fixture_font_info,
+            raster::{RasterizedGlyph, RasterizedPixels, RasterizedRun, RunBounds},
             settings::{GlyphPreviewSettings, RgbaColor},
             visible_bounds,
         },

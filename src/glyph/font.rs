@@ -63,22 +63,43 @@ pub struct LoadedFont {
     pub data: Arc<Vec<u8>>,
     pub index: u32,
     pub shaping: harfrust::Font,
+    pub drawing: vello_cpu::peniko::FontData,
 }
 
 impl LoadedFont {
     pub fn new(data: Vec<u8>, index: u32) -> Option<Self> {
         let data = Arc::new(data);
         let shared: Arc<dyn AsRef<[u8]> + Send + Sync> = data.clone();
-        let shaping = harfrust::Font::new(shared, index)?;
+        let shaping = harfrust::Font::new(shared.clone(), index)?;
+        let drawing = vello_cpu::peniko::FontData::new(vello_cpu::peniko::Blob::new(shared), index);
         Some(Self {
             data,
             index,
             shaping,
+            drawing,
         })
     }
 }
 
 impl FontCollection {
+    #[cfg(test)]
+    pub fn from_data(data: &[u8]) -> Self {
+        let mut database = Database::new();
+        database.load_font_data(data.to_vec());
+        let preferred = database
+            .faces()
+            .map(|face| resolved_font(&database, face.id))
+            .collect();
+        Self {
+            database,
+            preferred,
+            system_default: None,
+            emoji: Vec::new(),
+            platform: PlatformFontResolver::new(),
+            loaded: None,
+        }
+    }
+
     pub fn new(settings: &GlyphPreviewSettings) -> Result<Self, GlyphRenderError> {
         let mut database = Database::new();
         database.load_system_fonts();

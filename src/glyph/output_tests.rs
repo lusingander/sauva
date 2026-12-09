@@ -1,0 +1,120 @@
+use std::io::Cursor;
+
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use ratatui::layout::Rect;
+use rstest::rstest;
+
+use crate::{
+    glyph::{
+        CanvasSize, GlyphImage, GlyphPreview, GlyphRenderer,
+        font::FontCollection,
+        settings::{GlyphPreviewSettings, RgbaColor},
+        shape::GlyphShaper,
+        visible_bounds,
+    },
+    image::{RgbaImage, iterm2},
+    unicode::CodePoint,
+};
+
+const OUTLINE: &[u8] = include_bytes!("../../tests/fonts/outline.ttf");
+
+fn renderer(data: &[u8], settings: GlyphPreviewSettings) -> GlyphRenderer {
+    GlyphRenderer {
+        fonts: FontCollection::from_data(data),
+        shaper: GlyphShaper::default(),
+        settings,
+    }
+}
+
+fn render(renderer: &mut GlyphRenderer, value: u32, size: CanvasSize) -> GlyphImage {
+    match renderer
+        .render(CodePoint::new(value).unwrap(), size)
+        .unwrap()
+    {
+        GlyphPreview::Ready(image) | GlyphPreview::CombiningContext(image) => image,
+        other => panic!("expected an image for U+{value:04X}, got {other:?}"),
+    }
+}
+
+#[rstest]
+#[case(0x41, 80, 64)]
+#[case(0x42, 80, 64)]
+#[case(0x57, 80, 64)]
+#[case(0x57, 1024, 1024)]
+#[case(0x301, 160, 120)]
+#[case(0x1e4ec, 160, 120)]
+#[case(0x3d000, 160, 120)]
+fn fits_outlines_overhangs_wide_glyphs_and_recent_characters(
+    #[case] value: u32,
+    #[case] width: u16,
+    #[case] height: u16,
+) {
+    let mut renderer = renderer(OUTLINE, GlyphPreviewSettings::default());
+    let size = CanvasSize::new(width, height).unwrap();
+    let image = render(&mut renderer, value, size);
+    let bounds = visible_bounds(size, image.rgba()).expect("the glyph has ink");
+    assert!(bounds.x >= width / 10 && bounds.y >= height / 10);
+    assert!(bounds.x + bounds.width <= width - width / 10);
+    assert!(bounds.y + bounds.height <= height - height / 10);
+    assert!((i32::from(bounds.y) * 2 + i32::from(bounds.height) - i32::from(height)).abs() <= 1);
+    assert_eq!(image.font().family(), "Sauva Outline");
+    assert_eq!(image.font().version(), Some("Version 1.250"));
+}
+
+#[test]
+fn outline_output_preserves_straight_alpha_and_foreground_opacity() {
+    let fg = RgbaColor::rgba(213, 107, 51, 128);
+    let mut renderer = renderer(
+        OUTLINE,
+        GlyphPreviewSettings {
+            fg,
+            ..GlyphPreviewSettings::default()
+        },
+    );
+    let image = render(&mut renderer, 0x41, CanvasSize::new(80, 64).unwrap());
+    let pixels = image.rgba().as_chunks::<4>().0;
+    assert!(pixels.contains(&fg.channels()));
+    assert!(pixels.iter().any(|p| p[3] > 0 && p[3] < 128));
+    assert!(
+        pixels
+            .iter()
+            .filter(|p| p[3] > 0)
+            .all(|p| p[..3] == fg.channels()[..3] && p[3] <= 128)
+    );
+}
+
+#[test]
+fn collection_render_uses_the_face_that_contains_the_dotted_circle() {
+    let mut renderer = renderer(
+        include_bytes!("../../tests/fonts/collection.ttc"),
+        GlyphPreviewSettings::default(),
+    );
+    let size = CanvasSize::new(160, 120).unwrap();
+    assert_eq!(
+        render(&mut renderer, 0x41, size).font().family(),
+        "Sauva Partial"
+    );
+    let mark = render(&mut renderer, 0x301, size);
+    assert_eq!(mark.font().family(), "Sauva Outline");
+    assert!(visible_bounds(size, mark.rgba()).is_some());
+}
+
+#[test]
+fn rendered_pixels_survive_the_terminal_png_output_path() {
+    let mut renderer = renderer(OUTLINE, GlyphPreviewSettings::default());
+    let size = CanvasSize::new(80, 64).unwrap();
+    let image = render(&mut renderer, 0x41, size);
+    let rgba = RgbaImage::new(80, 64, image.rgba()).unwrap();
+    let encoded = iterm2::encode_rgba(rgba, Rect::new(0, 0, 10, 4), 1).unwrap();
+    let payload = encoded
+        .rsplit_once(':')
+        .unwrap()
+        .1
+        .trim_end_matches("\x07\x1b8");
+    let png = STANDARD.decode(payload).unwrap();
+    let mut reader = png::Decoder::new(Cursor::new(png)).read_info().unwrap();
+    let mut decoded = vec![0; reader.output_buffer_size().unwrap()];
+    let info = reader.next_frame(&mut decoded).unwrap();
+    assert_eq!((info.width, info.height), (80, 64));
+    assert_eq!(&decoded[..info.buffer_size()], image.rgba());
+}
