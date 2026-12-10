@@ -75,6 +75,7 @@ Surrogates are not Unicode scalar values, so UTF-8 / UTF-16 encodings and charac
 | --- | --- |
 | <kbd>Left</kbd> / <kbd>Right</kbd> | Inspect the previous / next code point |
 | <kbd>Up</kbd> / <kbd>Down</kbd> | Select a property |
+| <kbd>Enter</kbd> | Open [code points in the block](./browse.md#blocks) when **Block** is selected |
 | <kbd>e</kbd> | Open the selected property's explanation |
 | <kbd>y</kbd> | Copy the selected property value |
 | <kbd>Y</kbd> | Open the copy dialog for the current code point |
