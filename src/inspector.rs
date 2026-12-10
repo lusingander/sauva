@@ -428,6 +428,20 @@ pub struct InspectorField {
     label: &'static str,
     values: Vec<String>,
     copy_value: Option<String>,
+    action: Option<InspectorAction>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InspectorAction {
+    BrowseBlock,
+}
+
+impl InspectorAction {
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::BrowseBlock => "Browse block",
+        }
+    }
 }
 
 impl InspectorField {
@@ -490,6 +504,9 @@ impl InspectorField {
                 InspectorSection::Identity,
                 "Block",
                 [details.block().to_owned()],
+            )
+            .with_action(
+                UnicodeDatabase::block_containing(code_point).map(|_| InspectorAction::BrowseBlock),
             ),
         ]);
 
@@ -798,7 +815,13 @@ impl InspectorField {
             label,
             values,
             copy_value,
+            action: None,
         }
+    }
+
+    fn with_action(mut self, action: Option<InspectorAction>) -> Self {
+        self.action = action;
+        self
     }
 
     pub const fn id(&self) -> InspectorFieldId {
@@ -820,12 +843,40 @@ impl InspectorField {
     pub fn copy_value(&self) -> Option<&str> {
         self.copy_value.as_deref()
     }
+
+    pub const fn action(&self) -> Option<InspectorAction> {
+        self.action
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::fixtures;
+
+    #[test]
+    fn only_named_block_fields_offer_an_action() {
+        for mode in [InspectorDisplayMode::Relevant, InspectorDisplayMode::All] {
+            for (value, has_block) in [
+                (0x0041, true),
+                (0x0378, true),
+                (0xd800, true),
+                (0x2fe0, false),
+            ] {
+                let fields = InspectorField::for_code_point(CodePoint::new(value).unwrap(), mode);
+                let actions = fields
+                    .iter()
+                    .filter_map(|field| field.action().map(|action| (field.id(), action)))
+                    .collect::<Vec<_>>();
+                let expected = if has_block {
+                    vec![(InspectorFieldId::Block, InspectorAction::BrowseBlock)]
+                } else {
+                    Vec::new()
+                };
+                assert_eq!(actions, expected, "{value:04X} in {mode:?} mode");
+            }
+        }
+    }
 
     #[test]
     fn case_fields_preserve_full_mapping_order_and_show_identity_only_in_all_mode() {
