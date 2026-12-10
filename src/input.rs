@@ -154,6 +154,7 @@ fn action_for_command(context: Context, command: Command) -> Option<Action> {
         (X::Inspector, C::PageDown) => Some(Action::MoveInspector(InspectorMove::PageForward)),
         (X::Inspector, C::First) => Some(Action::MoveInspector(InspectorMove::First)),
         (X::Inspector, C::Last) => Some(Action::MoveInspector(InspectorMove::Last)),
+        (X::Inspector, C::Activate) => Some(Action::ActivateInspectorField),
         (X::Inspector, C::ExplainProperty) => Some(Action::OpenProperty),
         (X::Property, C::Close) => Some(Action::CloseProperty),
         (X::Property, C::MoveUp) => Some(Action::MoveProperty(DocumentMove::LineBackward)),
@@ -648,14 +649,14 @@ mod tests {
     }
 
     #[rstest]
-    #[case('y', Action::CopyInspectorValue)]
-    #[case('Y', Action::OpenCopyDialog)]
-    #[case('a', Action::ToggleInspectorProperties)]
-    fn inspector_commands_do_not_repeat(#[case] key: char, #[case] action: Action) {
+    #[case(KeyCode::Char('y'), Action::CopyInspectorValue)]
+    #[case(KeyCode::Char('Y'), Action::OpenCopyDialog)]
+    #[case(KeyCode::Char('a'), Action::ToggleInspectorProperties)]
+    #[case(KeyCode::Enter, Action::ActivateInspectorField)]
+    fn inspector_commands_do_not_repeat(#[case] key: KeyCode, #[case] action: Action) {
         let state = AppState::default();
-        let pressed = KeyEvent::new(KeyCode::Char(key), KeyModifiers::NONE);
-        let repeated =
-            KeyEvent::new_with_kind(KeyCode::Char(key), KeyModifiers::NONE, KeyEventKind::Repeat);
+        let pressed = KeyEvent::new(key, KeyModifiers::NONE);
+        let repeated = KeyEvent::new_with_kind(key, KeyModifiers::NONE, KeyEventKind::Repeat);
 
         assert_eq!(action_for_key(&state, pressed), Some(action));
         assert_eq!(action_for_key(&state, repeated), None);

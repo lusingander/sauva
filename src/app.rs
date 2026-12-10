@@ -10,7 +10,7 @@ use crate::{
     browser::{BrowseLevel, BrowseMove, BrowseState},
     copy_dialog::{CopyDialogState, CopyMove, CopySource},
     help::{HelpMove, HelpState},
-    inspector::{InspectorGroup, InspectorMove, InspectorState},
+    inspector::{InspectorField, InspectorGroup, InspectorMove, InspectorState},
     normalization::{NormalizationMove, NormalizationState},
     preview::{GlyphPreviewState, GlyphPreviewUpdate},
     property::PropertyState,
@@ -41,6 +41,7 @@ pub enum Action {
     CopyPropertyReference,
     MoveCodePoint(CodePointMove),
     MoveInspector(InspectorMove),
+    ActivateInspectorField,
     ToggleInspectorProperties,
     CopyInspectorValue,
     ResizeInspectorViewport {
@@ -271,6 +272,12 @@ impl AppState {
 
     pub const fn inspector(&self) -> &InspectorState {
         &self.inspector
+    }
+
+    pub fn inspector_field(&self) -> Option<InspectorField> {
+        InspectorField::for_code_point(self.selected, self.inspector.display_mode())
+            .into_iter()
+            .nth(self.inspector.selected_index())
     }
 
     pub fn browse(&self) -> Option<&BrowseState> {
@@ -1404,6 +1411,65 @@ mod tests {
         assert_eq!(state.selected(), selected);
     }
 
+    #[rstest::rstest]
+    #[case(false)]
+    #[case(true)]
+    fn inspector_block_action_opens_the_current_page_and_preserves_the_inspector(
+        #[case] all: bool,
+    ) {
+        let selected = CodePoint::new(0x2_00ab).unwrap();
+        let mut state = AppState::with_selected(selected);
+        if all {
+            update(&mut state, Action::ToggleInspectorProperties);
+        }
+        select_inspector_field(&mut state, crate::inspector::InspectorFieldId::Block);
+        let inspector = state.inspector().clone();
+
+        update(&mut state, Action::ActivateInspectorField);
+
+        assert_eq!(state.view(), View::Browser);
+        let browse = state.browse().unwrap();
+        assert!(browse.is_block_table());
+        assert_eq!(browse.cursor(), selected);
+        assert_eq!(browse.table_page().unwrap().0.value(), 0x2_0000);
+        update(&mut state, Action::MoveBrowser(BrowseMove::Right));
+        assert_eq!(state.selected(), selected);
+        update(&mut state, Action::BackBrowser);
+        assert_eq!(state.browse().unwrap().level(), BrowseLevel::Block);
+        update(&mut state, Action::CloseBrowser);
+        assert_eq!(state.view(), View::Inspector);
+        assert_eq!(state.selected(), selected);
+        assert_eq!(state.inspector(), &inspector);
+    }
+
+    #[test]
+    fn inspector_activation_ignores_fields_without_an_action_and_overlay_input() {
+        let mut state = AppState::default();
+        update(&mut state, Action::ActivateInspectorField);
+        assert_eq!(state.view(), View::Inspector);
+        assert!(state.browse().is_none());
+
+        let mut gap = AppState::with_selected(CodePoint::new(0x2fe0).unwrap());
+        select_inspector_field(&mut gap, crate::inspector::InspectorFieldId::Block);
+        update(&mut gap, Action::ActivateInspectorField);
+        assert_eq!(gap.view(), View::Inspector);
+        assert!(gap.browse().is_none());
+        assert_eq!(gap.selected().value(), 0x2fe0);
+
+        select_inspector_field(&mut state, crate::inspector::InspectorFieldId::Block);
+        for overlay in [
+            Action::ToggleHelp,
+            Action::OpenProperty,
+            Action::OpenCopyDialog,
+        ] {
+            let mut state = state.clone();
+            update(&mut state, overlay);
+            update(&mut state, Action::ActivateInspectorField);
+            assert_eq!(state.view(), View::Inspector);
+            assert!(state.browse().is_none());
+        }
+    }
+
     #[test]
     fn filtering_blocks_inspects_the_selected_block_and_reopens_without_a_filter() {
         let mut state = AppState::default();
@@ -1725,7 +1791,8 @@ mod tests {
     fn browse_from_a_sequence_inspector_returns_through_the_inspector() {
         let mut state = AppState::with_sequence("AB".to_owned());
         update(&mut state, Action::InspectSequenceCodePoint);
-        update(&mut state, Action::OpenBrowser(BrowseLevel::CodePointTable));
+        select_inspector_field(&mut state, crate::inspector::InspectorFieldId::Block);
+        update(&mut state, Action::ActivateInspectorField);
         update(&mut state, Action::MoveBrowser(BrowseMove::Right));
         update(&mut state, Action::AdvanceBrowser);
 
@@ -1852,11 +1919,20 @@ mod tests {
     }
 
     fn selected_inspector_field(state: &AppState) -> crate::inspector::InspectorFieldId {
-        crate::inspector::InspectorField::for_code_point(
-            state.selected(),
-            state.inspector().display_mode(),
-        )[state.inspector().selected_index()]
-        .id()
+        state.inspector_field().unwrap().id()
+    }
+
+    fn select_inspector_field(state: &mut AppState, id: crate::inspector::InspectorFieldId) {
+        resize_inspector(state, 5);
+        let index =
+            InspectorField::for_code_point(state.selected(), state.inspector().display_mode())
+                .iter()
+                .position(|field| field.id() == id)
+                .unwrap();
+        update(state, Action::MoveInspector(InspectorMove::First));
+        for _ in 0..index {
+            update(state, Action::MoveInspector(InspectorMove::NextField));
+        }
     }
 
     fn resize_inspector(state: &mut AppState, viewport_height: usize) {
