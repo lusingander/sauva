@@ -1710,17 +1710,74 @@ fn block_filter_uses_custom_bindings_and_input_cursor_without_changing_search()
     Ok(())
 }
 
-#[test]
-fn backs_out_of_a_block_table_without_changing_the_inspected_code_point() -> termlens::Result<()> {
-    let mut terminal = spawn("off")?;
+#[rstest]
+#[case(false, false)]
+#[case(true, false)]
+#[case(true, true)]
+fn block_browsing_returns_through_its_list_and_inspects_the_selected_code_point(
+    #[case] from_property: bool,
+    #[case] custom_key: bool,
+) -> termlens::Result<()> {
+    let directory = tempdir()?;
+    let path = directory.path().join("config.toml");
+    fs::write(
+        &path,
+        if custom_key {
+            r#"
+                [keybindings.inspector]
+                activate = ['f2']
+            "#
+        } else {
+            ""
+        },
+    )?;
+    let mut terminal = termlens::bin!(
+        "sauva",
+        size(100, 30),
+        env("SAUVA_CONFIG_FILE", &path),
+        args(["--graphics", "off"])
+    )?;
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
 
-    terminal.send(Key::Char('b'))?;
-    terminal.wait_until(|screen| {
-        screen.contains("Browse / Blocks") && screen.contains("Basic Latin")
-    })?;
-    terminal.send(Key::Enter)?;
-    terminal.wait_until(|screen| screen.contains("Block Code Points"))?;
+    let hint = if custom_key {
+        "F2 Browse block"
+    } else {
+        "Enter Browse block"
+    };
+    if from_property {
+        for _ in 0..4 {
+            terminal.send(Key::Down)?;
+        }
+        terminal.wait_until(|screen| {
+            selected_property(screen, "Block") && footer_contains(screen, &[hint])
+        })?;
+        terminal.send(Key::F(1))?;
+        terminal.wait_until(|screen| {
+            screen.contains("Keybindings · Inspector")
+                && screen.contains("Perform the selected property's action")
+                && screen.contains(if custom_key { "F2" } else { "Enter" })
+        })?;
+        terminal.send(Key::Esc)?;
+        terminal.wait_until(|screen| {
+            screen.row_text(0).contains("Inspector")
+                && selected_property(screen, "Block")
+                && footer_contains(screen, &[hint])
+        })?;
+    }
+    let open_block = |terminal: &mut Terminal| -> termlens::Result<()> {
+        if from_property {
+            terminal.send(if custom_key { Key::F(2) } else { Key::Enter })?;
+        } else {
+            terminal.send(Key::Char('b'))?;
+            terminal.wait_until(|screen| {
+                screen.contains("Browse / Blocks") && screen.contains("Basic Latin")
+            })?;
+            terminal.send(Key::Enter)?;
+        }
+        terminal.wait_until(|screen| screen.contains("Block Code Points"))?;
+        Ok(())
+    };
+    open_block(&mut terminal)?;
     terminal.send(Key::Right)?;
     terminal.wait_until(|screen| screen.contains("U+0042"))?;
 
@@ -1731,8 +1788,18 @@ fn backs_out_of_a_block_table_without_changing_the_inspected_code_point() -> ter
         screen.contains("Identity")
             && screen.contains("U+0041")
             && screen.contains("LATIN CAPITAL LETTER A")
+            && (!from_property || selected_property(screen, "Block"))
     })?;
 
+    open_block(&mut terminal)?;
+    terminal.send(Key::Right)?;
+    terminal.wait_until(|screen| screen.contains("U+0042"))?;
+    terminal.send(Key::Enter)?;
+    terminal.wait_until(|screen| {
+        screen.row_text(0).contains("Inspector")
+            && screen.contains("LATIN CAPITAL LETTER B")
+            && (!from_property || selected_property(screen, "Block"))
+    })?;
     quit(&mut terminal)?;
     Ok(())
 }
