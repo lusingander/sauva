@@ -407,10 +407,7 @@ fn help_items(context: Context, has_inspector_parent: bool) -> Vec<HelpItem> {
             item(C::PageDown, "Move properties down one page"),
             item(C::First, "Select the first property"),
             item(C::Last, "Select the last property"),
-            item(
-                C::Activate,
-                "Perform the selected property's action (Block: browse code points)",
-            ),
+            item(C::Activate, "Perform the selected property's action"),
             item(C::ExplainProperty, "Explain the selected property"),
             item(C::CopyValue, "Copy the selected property value"),
             item(
