@@ -620,12 +620,12 @@ fn short_help_items(context: Context, has_inspector_parent: bool) -> Vec<ShortHe
 
     let mut items = match context {
         Context::Inspector => vec![
-            short(&[C::Activate], "Activate", 0),
             short(&[C::PreviousCodePoint, C::NextCodePoint], "Point", 1),
             short(&[C::MoveUp, C::MoveDown], "Field", 1),
             short(&[C::PreviousGroup, C::NextGroup], "Section", 2),
             short(&[C::PageUp, C::PageDown], "Page", 3),
             short(&[C::First, C::Last], "Ends", 3),
+            short(&[C::Activate], "Activate", 2),
             short(&[C::ExplainProperty], "Explain", 2),
             short(&[C::CopyValue], "Copy", 1),
             short(&[C::OpenCopyDialog], "Copy...", 0),
@@ -991,9 +991,17 @@ mod tests {
                     &ColorTheme::default(),
                 ));
                 assert!(Line::from(text.as_str()).width() <= usize::from(width));
-                assert_eq!(text.contains("Browse block"), key.is_some());
-                if let Some(key) = key {
-                    assert!(text.contains(&format!("{key} Browse block")));
+                if width == 140 {
+                    assert_eq!(text.contains("Browse block"), key.is_some());
+                }
+                if text.contains("Browse block") {
+                    assert!(text.contains(&format!("{} Browse block", key.unwrap())));
+                    assert!(text.find("Field").unwrap() < text.find("Browse block").unwrap());
+                }
+                if width == 60 {
+                    assert!(!text.contains("Browse block"));
+                    assert!(text.contains("Point"));
+                    assert!(text.contains("Field"));
                 }
             }
         }

@@ -1739,18 +1739,11 @@ fn block_browsing_returns_through_its_list_and_inspects_the_selected_code_point(
     )?;
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
 
-    let hint = if custom_key {
-        "F2 Browse block"
-    } else {
-        "Enter Browse block"
-    };
     if from_property {
         for _ in 0..4 {
             terminal.send(Key::Down)?;
         }
-        terminal.wait_until(|screen| {
-            selected_property(screen, "Block") && footer_contains(screen, &[hint])
-        })?;
+        terminal.wait_until(|screen| selected_property(screen, "Block"))?;
         terminal.send(Key::F(1))?;
         terminal.wait_until(|screen| {
             screen.contains("Keybindings · Inspector")
@@ -1759,9 +1752,7 @@ fn block_browsing_returns_through_its_list_and_inspects_the_selected_code_point(
         })?;
         terminal.send(Key::Esc)?;
         terminal.wait_until(|screen| {
-            screen.row_text(0).contains("Inspector")
-                && selected_property(screen, "Block")
-                && footer_contains(screen, &[hint])
+            screen.row_text(0).contains("Inspector") && selected_property(screen, "Block")
         })?;
     }
     let open_block = |terminal: &mut Terminal| -> termlens::Result<()> {
