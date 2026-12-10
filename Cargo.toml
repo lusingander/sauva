@@ -10,7 +10,7 @@ license = "MIT"
 keywords = ["unicode", "cli", "tui", "terminal"]
 categories = ["command-line-utilities"]
 edition = "2024"
-rust-version = "1.88.0"
+rust-version = "1.89.0"
 
 exclude = ["/.github", "/docs", "/img", "/data", "/tools"]
 
@@ -28,13 +28,15 @@ png = "0.18.1"
 ratatui = { version = "0.30.2", default-features = false, features = ["crossterm_0_29", "serde"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+skrifa = { version = "0.50.0", default-features = false, features = ["std"] }
 smart-default = "0.7.1"
-swash = "0.2.10"
 tempfile = "3.27.0"
 toml = "1.2.3"
 tui-input = { version = "0.15.5", default-features = false, features = ["crossterm"] }
 umbra = "0.6.0"
+vello_cpu = { version = "0.5.0", default-features = false, features = ["std", "png", "text", "u8_pipeline"] }
 # Keep algorithm data aligned with the bundled UCD; update these together.
+harfrust = "=0.16.2"
 unicode-normalization = "=0.1.26"
 unicode-segmentation = "=1.14.0"
 

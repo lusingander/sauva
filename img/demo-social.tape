@@ -13,6 +13,9 @@ Hide
 
 Env SAUVA_CONFIG_FILE "./img/config.toml"
 Env NO_COLOR ""
+# Keep the recording independent of personal bookmarks.
+Type@1ms `export XDG_DATA_HOME="$(mktemp -d "${TMPDIR:-/tmp}/sauva-demo.XXXXXX")"`
+Enter
 Type "cargo run --release -- --graphics iterm2"
 Enter
 Sleep 2s

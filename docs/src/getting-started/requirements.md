@@ -22,4 +22,4 @@ Unicode properties, browsing, searching, and text analysis remain available when
 
 ## Building from Source
 
-Installing with Cargo requires Rust 1.88.0 or later. A release binary does not require Rust to be installed.
+Installing with Cargo requires Rust 1.89.0 or later. A release binary does not require Rust to be installed.
