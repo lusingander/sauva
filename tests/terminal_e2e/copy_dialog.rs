@@ -2,8 +2,8 @@ use rstest::rstest;
 use termlens::{Key, Screen};
 
 use crate::support::{
-    TestFiles, command, footer_contains, help_for, open_nfkc_comparison, press_and_wait, quit,
-    resize_and_wait, selected_sequence_point, spawn, view_is,
+    TestFiles, command, footer_contains, help_for, open_nfkc_comparison, open_nfkc_result,
+    press_and_wait, quit, resize_and_wait, selected_sequence_point, spawn, view_is,
 };
 
 fn copy_preview(screen: &Screen, value: &str) -> bool {
@@ -79,10 +79,7 @@ fn normalized_copy_dialog_uses_result_text_and_custom_bindings() -> termlens::Re
     )?;
     let mut terminal = spawn(files.command().size(60, 16).args(["A\u{0301}ﬃ"]))?;
     terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+0041"))?;
-    open_nfkc_comparison(&mut terminal)?;
-    press_and_wait(&mut terminal, Key::Enter, |screen| {
-        selected_sequence_point(screen, 1, "U+00C1")
-    })?;
+    open_nfkc_result(&mut terminal, "U+00C1")?;
     terminal.send(Key::Down)?;
     let screen = terminal.snapshot_after(|screen| selected_sequence_point(screen, 2, "U+0066"))?;
     assert!(screen.contains("C Copy..."), "{screen}");

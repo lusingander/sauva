@@ -156,6 +156,14 @@ pub fn open_nfkc_comparison(terminal: &mut Terminal) -> termlens::Result<()> {
     })
 }
 
+pub fn open_nfkc_result(terminal: &mut Terminal, first_code_point: &str) -> termlens::Result<()> {
+    open_nfkc_comparison(terminal)?;
+    press_and_wait(terminal, Key::Enter, |screen| {
+        view_is(screen, "Sequence / NFKC Result")
+            && selected_sequence_point(screen, 1, first_code_point)
+    })
+}
+
 pub fn resize_and_wait(
     terminal: &mut Terminal,
     columns: u16,
