@@ -305,8 +305,13 @@ mod tests {
     }
 
     #[test]
-    fn generated_default_config_round_trips_and_resolves() {
+    fn generated_default_config_matches_schema_and_round_trips() {
         let generated = default_toml().unwrap();
+        let schema: serde_json::Value =
+            serde_json::from_str(include_str!("../config.schema.json")).unwrap();
+        let validator = jsonschema::validator_for(&schema).unwrap();
+        let value: serde_json::Value = toml::from_str(&generated).unwrap();
+        validator.validate(&value).unwrap();
 
         let parsed: OptionalConfig = toml::from_str(&generated).unwrap();
         let parsed: Config = parsed.into();

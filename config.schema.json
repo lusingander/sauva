@@ -253,7 +253,7 @@
       "type": "object",
       "properties": {
         "input_cursor": {
-          "description": "Cursor shown in search and block filter inputs. Text mode inserts a visible one-cell character at the input position; runtime validation checks its terminal width.",
+          "description": "Cursor shown in search and filter inputs. Text mode inserts a visible one-cell character at the input position; runtime validation checks its terminal width.",
           "oneOf": [
             {
               "const": "native"
@@ -362,6 +362,12 @@
         "move_down": {
           "$ref": "#/definitions/keyArray"
         },
+        "previous_group": {
+          "$ref": "#/definitions/keyArray"
+        },
+        "next_group": {
+          "$ref": "#/definitions/keyArray"
+        },
         "page_up": {
           "$ref": "#/definitions/keyArray"
         },
@@ -381,6 +387,12 @@
           "$ref": "#/definitions/keyArray"
         },
         "open_copy_dialog": {
+          "$ref": "#/definitions/keyArray"
+        },
+        "explain_property": {
+          "$ref": "#/definitions/keyArray"
+        },
+        "toggle_properties": {
           "$ref": "#/definitions/keyArray"
         },
         "search": {
@@ -410,6 +422,21 @@
       },
       "additionalProperties": false
     },
+    "propertyKeybindings": {
+      "type": "object",
+      "properties": {
+        "close": { "$ref": "#/definitions/keyArray" },
+        "move_up": { "$ref": "#/definitions/keyArray" },
+        "move_down": { "$ref": "#/definitions/keyArray" },
+        "page_up": { "$ref": "#/definitions/keyArray" },
+        "page_down": { "$ref": "#/definitions/keyArray" },
+        "first": { "$ref": "#/definitions/keyArray" },
+        "last": { "$ref": "#/definitions/keyArray" },
+        "open_reference": { "$ref": "#/definitions/keyArray" },
+        "copy_reference_url": { "$ref": "#/definitions/keyArray" }
+      },
+      "additionalProperties": false
+    },
     "bookmarkKeybindings": {
       "type": "object",
       "properties": {
@@ -423,7 +450,16 @@
         "last": { "$ref": "#/definitions/keyArray" },
         "activate": { "$ref": "#/definitions/keyArray" },
         "toggle_bookmark": { "$ref": "#/definitions/keyArray" },
-        "switch_sort": { "$ref": "#/definitions/keyArray" }
+        "switch_sort": { "$ref": "#/definitions/keyArray" },
+        "filter": { "$ref": "#/definitions/keyArray" }
+      },
+      "additionalProperties": false
+    },
+    "bookmarkFilterKeybindings": {
+      "type": "object",
+      "properties": {
+        "apply": { "$ref": "#/definitions/keyArray" },
+        "close": { "$ref": "#/definitions/keyArray" }
       },
       "additionalProperties": false
     },
@@ -455,6 +491,12 @@
           "$ref": "#/definitions/keyArray"
         },
         "move_down": {
+          "$ref": "#/definitions/keyArray"
+        },
+        "previous_group": {
+          "$ref": "#/definitions/keyArray"
+        },
+        "next_group": {
           "$ref": "#/definitions/keyArray"
         },
         "first": {
@@ -499,6 +541,8 @@
         "back": { "$ref": "#/definitions/keyArray" },
         "move_up": { "$ref": "#/definitions/keyArray" },
         "move_down": { "$ref": "#/definitions/keyArray" },
+        "previous_group": { "$ref": "#/definitions/keyArray" },
+        "next_group": { "$ref": "#/definitions/keyArray" },
         "first": { "$ref": "#/definitions/keyArray" },
         "last": { "$ref": "#/definitions/keyArray" },
         "activate": { "$ref": "#/definitions/keyArray" },
@@ -716,11 +760,17 @@
         "inspector": {
           "$ref": "#/definitions/inspectorKeybindings"
         },
+        "property": {
+          "$ref": "#/definitions/propertyKeybindings"
+        },
         "search": {
           "$ref": "#/definitions/searchKeybindings"
         },
         "bookmarks": {
           "$ref": "#/definitions/bookmarkKeybindings"
+        },
+        "bookmarks_filter": {
+          "$ref": "#/definitions/bookmarkFilterKeybindings"
         },
         "sequence": {
           "$ref": "#/definitions/sequenceKeybindings"
