@@ -773,12 +773,17 @@ mod tests {
     #[rstest::rstest]
     #[case(Context::Sequence)]
     #[case(Context::Normalization)]
+    #[case(Context::NormalizationResult)]
     fn copy_dialogs_switch_only_the_background_selection_colors(#[case] context: Context) {
         let theme = test_color_theme();
         let mut state = fixtures::sequence();
         update(&mut state, Action::ResizeSequenceViewport(26));
-        if context == Context::Normalization {
+        if context != Context::Sequence {
             update(&mut state, Action::OpenNormalization);
+            if context == Context::NormalizationResult {
+                update(&mut state, Action::InspectNormalizationResult);
+                update(&mut state, Action::ResizeSequenceViewport(26));
+            }
         }
         let before = render_to_buffer(&state, 100, 30, &theme);
         let selection = before
@@ -798,7 +803,7 @@ mod tests {
             assert_eq!(cell.bg, theme.inactive_selection.bg);
             assert_eq!(cell.symbol(), before.content[index].symbol());
         }
-        if context == Context::Sequence {
+        if context != Context::Normalization {
             assert!(
                 background
                     .content
@@ -1770,7 +1775,17 @@ mod tests {
         for index in 0..4 {
             let buffer = render_to_buffer(&state, 60, 16, &theme);
             let original_y = if index < 3 { 3 } else { 4 };
-            assert_eq!(buffer.cell((6, original_y)).unwrap().bg, theme.selection.bg);
+            assert_eq!(
+                buffer.cell((6, original_y)).unwrap().bg,
+                theme.inactive_selection.bg
+            );
+            assert_eq!(
+                buffer.cell((6, original_y)).unwrap().fg,
+                theme.inactive_selection.fg
+            );
+            assert_eq!(buffer[(2, original_y)].fg, theme.muted);
+            assert!(buffer[(2, original_y)].modifier.contains(Modifier::BOLD));
+            assert_eq!(buffer[(30, index + 3)].bg, theme.selection.bg);
             assert_eq!(
                 buffer
                     .cell((6, if original_y == 3 { 4 } else { 3 }))

@@ -87,7 +87,7 @@ fn render_original(frame: &mut Frame, area: Rect, state: &AppState, theme: &Colo
                 &marked,
                 grapheme_width,
                 theme,
-                true,
+                false,
             );
             let row = selectable_list_line(
                 Line::from(format!(
@@ -97,7 +97,7 @@ fn render_original(frame: &mut Frame, area: Rect, state: &AppState, theme: &Colo
                 )),
                 selected.contains(&index),
                 body.width,
-                theme.selection,
+                theme.selection_colors(false),
             );
             (gutter, row)
         })

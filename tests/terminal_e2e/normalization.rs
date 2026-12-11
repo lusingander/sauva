@@ -28,18 +28,18 @@ fn normalization_group_keys_follow_result_clusters_and_update_the_original_highl
         terminal.send(Key::Char(']'))?;
         let screen =
             terminal.snapshot_after(|screen| result_selected(screen, position, code_point))?;
-        assert_eq!(screen.cell(3, 6).unwrap().style().bg, Color::Indexed(6));
+        assert_eq!(screen.cell(3, 6).unwrap().style().bg, Color::Indexed(8));
     }
     terminal.send(Key::Char(']'))?;
     let screen = terminal.snapshot_after(|screen| result_selected(screen, 4, "U+1F469"))?;
-    assert_ne!(screen.cell(3, 6).unwrap().style().bg, Color::Indexed(6));
-    assert_eq!(screen.cell(4, 6).unwrap().style().bg, Color::Indexed(6));
+    assert_ne!(screen.cell(3, 6).unwrap().style().bg, Color::Indexed(8));
+    assert_eq!(screen.cell(4, 6).unwrap().style().bg, Color::Indexed(8));
     press_and_wait(&mut terminal, Key::Char('j'), |screen| {
         result_selected(screen, 5, "U+200D")
     })?;
     terminal.send(Key::Char('['))?;
     let screen = terminal.snapshot_after(|screen| result_selected(screen, 3, "U+0069"))?;
-    assert_eq!(screen.cell(3, 6).unwrap().style().bg, Color::Indexed(6));
+    assert_eq!(screen.cell(3, 6).unwrap().style().bg, Color::Indexed(8));
     terminal.send(Key::F(1))?;
     let help = terminal.snapshot_after(|screen| {
         help_for(screen, "Normalization Result")
@@ -196,16 +196,16 @@ fn normalization_reference_scrolls_on_jumps_and_resizes_without_moving_the_origi
     open_nfkc_result(&mut terminal, "U+0066")?;
     terminal.send(Key::Char('G'))?;
     let screen = terminal.snapshot_after(|screen| result_selected(screen, 150, "U+0069"))?;
-    assert_eq!(screen.cell(13, 7).unwrap().style().bg, Color::Indexed(6));
+    assert_eq!(screen.cell(13, 7).unwrap().style().bg, Color::Indexed(8));
     let screen = resize_and_wait(&mut terminal, 60, 16, |screen| {
         // The compact counts appear only after the app redraws at this width.
         result_selected(screen, 150, "U+0069") && screen.contains("150 CP · 150 GC")
     })?;
-    assert_eq!(screen.cell(13, 7).unwrap().style().bg, Color::Indexed(6));
+    assert_eq!(screen.cell(13, 7).unwrap().style().bg, Color::Indexed(8));
     insta::assert_snapshot!(screen.with_styles());
     terminal.send(Key::Char('g'))?;
     let screen = terminal.snapshot_after(|screen| result_selected(screen, 1, "U+0066"))?;
-    assert_eq!(screen.cell(3, 7).unwrap().style().bg, Color::Indexed(6));
+    assert_eq!(screen.cell(3, 7).unwrap().style().bg, Color::Indexed(8));
     press_and_wait(&mut terminal, Key::Esc, |screen| {
         view_is(screen, "Sequence / Normalization")
     })?;
