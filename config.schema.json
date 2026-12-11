@@ -362,6 +362,12 @@
         "move_down": {
           "$ref": "#/definitions/keyArray"
         },
+        "previous_group": {
+          "$ref": "#/definitions/keyArray"
+        },
+        "next_group": {
+          "$ref": "#/definitions/keyArray"
+        },
         "page_up": {
           "$ref": "#/definitions/keyArray"
         },
@@ -475,6 +481,12 @@
         "move_down": {
           "$ref": "#/definitions/keyArray"
         },
+        "previous_group": {
+          "$ref": "#/definitions/keyArray"
+        },
+        "next_group": {
+          "$ref": "#/definitions/keyArray"
+        },
         "first": {
           "$ref": "#/definitions/keyArray"
         },
@@ -517,6 +529,8 @@
         "back": { "$ref": "#/definitions/keyArray" },
         "move_up": { "$ref": "#/definitions/keyArray" },
         "move_down": { "$ref": "#/definitions/keyArray" },
+        "previous_group": { "$ref": "#/definitions/keyArray" },
+        "next_group": { "$ref": "#/definitions/keyArray" },
         "first": { "$ref": "#/definitions/keyArray" },
         "last": { "$ref": "#/definitions/keyArray" },
         "activate": { "$ref": "#/definitions/keyArray" },
