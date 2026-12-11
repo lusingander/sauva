@@ -49,6 +49,8 @@ The glyph panel renders the selected code point and shows the font used, when sp
 
 The **Block** action opens [code points in the block](./browse.md#blocks).
 
+**Case mappings** and **Decomposition** can be followed to inspect their mapped code points. A single code point opens directly in the Inspector. When a mapping contains multiple code points, a dialog lets you choose one, preserving their order and repeated characters.
+
 ## Property Explanations
 
 Property explanations cover a property's meaning, possible values or format, notes, and a specification reference. Explanations are bundled with Sauva and can be read offline, including for unavailable values shown in **All** mode.
@@ -75,6 +77,8 @@ Surrogates are not Unicode scalar values, so UTF-8 / UTF-16 encodings and charac
 
 ## Operations
 
+In the Inspector:
+
 | Keys | Action |
 | --- | --- |
 | <kbd>Left</kbd> / <kbd>Right</kbd> | Inspect the previous / next code point |
@@ -87,8 +91,15 @@ Surrogates are not Unicode scalar values, so UTF-8 / UTF-16 encodings and charac
 | <kbd>/</kbd> | Open Search |
 | <kbd>p</kbd>, <kbd>r</kbd>, <kbd>b</kbd>, <kbd>c</kbd> | Open Browse at the corresponding level |
 | <kbd>m</kbd> / <kbd>M</kbd> | Toggle a bookmark / open Bookmarks |
-| <kbd>Backspace</kbd> | Return to the bookmark list or sequence that opened the Inspector |
+| <kbd>Backspace</kbd> | Return to the previous Inspector, bookmark list, or sequence |
 
 Adjacent navigation follows code point values, even when the Inspector was opened from a sequence.
 
-See [Keybindings](../keybindings/index.md#inspector) for all Inspector and property explanation controls.
+In the mapping dialog:
+
+| Keys | Action |
+| --- | --- |
+| <kbd>Up</kbd> / <kbd>Down</kbd> | Select a mapped code point |
+| <kbd>Enter</kbd> | Close the dialog and inspect the selected code point |
+
+See [Keybindings](../keybindings/index.md#inspector) for all Inspector and property explanation controls, and [Mapping Dialog](../keybindings/index.md#mapping-dialog) for its full controls.
