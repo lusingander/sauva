@@ -4,9 +4,9 @@
 
 Check [Compatibility](../getting-started/compatibility.md) and make sure images were not disabled with `--graphics off`. If a compatible terminal is not detected, try `sauva --graphics force`. For the iTerm2 inline image protocol, use `sauva --graphics iterm2`.
 
-For **Glyph unavailable**, install a font with a usable glyph or adjust the [preferred fonts](../configurations/glyph-preview.md#font-selection). See [Special Characters](../configurations/glyph-preview.md#special-characters) for other preview messages.
+For `Glyph unavailable`, install a font with a usable glyph or adjust the [preferred fonts](../configurations/glyph-preview.md#font-selection). See [Special Characters](../configurations/glyph-preview.md#special-characters) for other preview messages.
 
-If the panel is hidden or reports **Preview area unavailable**, enlarge the terminal.
+If the panel is hidden or reports `Preview area unavailable`, enlarge the terminal.
 
 ## Why does the glyph use a different font from my terminal?
 

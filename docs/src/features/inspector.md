@@ -11,7 +11,7 @@ sauva U+2192
 
 ## Properties
 
-The Inspector starts in **Relevant** mode, which omits empty or inapplicable properties. **All** mode shows every field, including default and unavailable values.
+The Inspector starts in Relevant mode, which omits empty or inapplicable properties. All mode shows every field, including default and unavailable values.
 
 | Section | Fields |
 | --- | --- |
@@ -25,26 +25,26 @@ The Inspector starts in **Relevant** mode, which omits empty or inapplicable pro
 
 Some useful distinctions:
 
-- **Age** is the Unicode version in which the character was introduced. **Unicode Version** is the version of Sauva's bundled data.
-- **Aliases** lists formal Unicode name aliases and their types. These aliases can also be searched.
-- **East Asian Width** is a Unicode property. Actual terminal cell width also depends on the terminal and its rendering rules.
-- **Case** shows full Unicode mappings as code points and names, including mappings to multiple characters such as `ß` → `SS`. These are the default mappings for a single code point; language-specific and context-dependent rules are not applied. **Case Folding** shows the default full mapping used for caseless matching.
-- **Numeric Type** distinguishes `Decimal`, `Digit`, and `Numeric`. **Numeric Value** preserves exact integers and fractions, such as `0`, `4`, and `1/2`, including values for numeric ideographs.
-- **Decomposition** shows the character's Unicode decomposition mapping. To compare the normalized forms of a string, use [Normalization](./normalization.md) from Sequence.
+- Age is the Unicode version in which the character was introduced. Unicode Version is the version of Sauva's bundled data.
+- Aliases lists formal Unicode name aliases and their types. These aliases can also be searched.
+- East Asian Width is a Unicode property. Actual terminal cell width also depends on the terminal and its rendering rules.
+- Case shows full Unicode mappings as code points and names, including mappings to multiple characters such as `ß` → `SS`. These are the default mappings for a single code point; language-specific and context-dependent rules are not applied. Case Folding shows the default full mapping used for caseless matching.
+- Numeric Type distinguishes `Decimal`, `Digit`, and `Numeric`. Numeric Value preserves exact integers and fractions, such as `0`, `4`, and `1/2`, including values for numeric ideographs.
+- Decomposition shows the character's Unicode decomposition mapping. To compare the normalized forms of a string, use [Normalization](./normalization.md) from Sequence.
 
 The glyph panel renders the selected code point and shows the font used, when space is available. See [Glyph Preview](../configurations/glyph-preview.md) for font settings and special cases.
 
 ## Property Actions
 
-The **Block** action opens [code points in the block](./browse.md#blocks).
+The Block action opens [code points in the block](./browse.md#blocks).
 
-**Case mappings** and **Decomposition** can be followed to inspect their mapped code points. A single code point opens directly in the Inspector. When a mapping contains multiple code points, a dialog lets you choose one, preserving their order and repeated characters.
+Case mappings and Decomposition can be followed to inspect their mapped code points. A single code point opens directly in the Inspector. When a mapping contains multiple code points, a dialog lets you choose one, preserving their order and repeated characters.
 
 ![Mapping dialog](https://raw.githubusercontent.com/lusingander/sauva/refs/heads/master/img/mapping-dialog.png)
 
 ## Property Explanations
 
-Property explanations cover a property's meaning, possible values or format, notes, and a specification reference. Explanations are bundled with Sauva and can be read offline, including for unavailable values shown in **All** mode.
+Property explanations cover a property's meaning, possible values or format, notes, and a specification reference. Explanations are bundled with Sauva and can be read offline, including for unavailable values shown in All mode.
 
 ![Property explanation](https://raw.githubusercontent.com/lusingander/sauva/refs/heads/master/img/property-explanation.png)
 
@@ -52,7 +52,7 @@ Specification references can be opened in your default browser or copied as URLs
 
 ## Copying Values
 
-The selected property value can be copied to the system clipboard. Selecting **Character** copies the actual character, including invisible characters and combining marks. Display aids such as a dotted circle or a `<SPACE>` label are not included in that value.
+The selected property value can be copied to the system clipboard. Selecting Character copies the actual character, including invisible characters and combining marks. Display aids such as a dotted circle or a `<SPACE>` label are not included in that value.
 
 Unavailable values, such as an encoding for a surrogate, cannot be copied. A status message reports whether copying succeeded or why it failed.
 
