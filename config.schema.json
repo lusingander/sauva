@@ -564,6 +564,18 @@
       },
       "additionalProperties": false
     },
+    "mappingDialogKeybindings": {
+      "type": "object",
+      "properties": {
+        "close": { "$ref": "#/definitions/keyArray" },
+        "move_up": { "$ref": "#/definitions/keyArray" },
+        "move_down": { "$ref": "#/definitions/keyArray" },
+        "first": { "$ref": "#/definitions/keyArray" },
+        "last": { "$ref": "#/definitions/keyArray" },
+        "activate": { "$ref": "#/definitions/keyArray" }
+      },
+      "additionalProperties": false
+    },
     "browsePlaneKeybindings": {
       "type": "object",
       "properties": {
@@ -783,6 +795,9 @@
         },
         "copy_dialog": {
           "$ref": "#/definitions/copyDialogKeybindings"
+        },
+        "mapping_dialog": {
+          "$ref": "#/definitions/mappingDialogKeybindings"
         },
         "browse_plane": {
           "$ref": "#/definitions/browsePlaneKeybindings"

@@ -68,7 +68,7 @@ printf 'Á👩‍💻' | sauva --text -
 | --- | --- |
 | Arrow keys | Move the selection or inspect adjacent code points |
 | <kbd>Enter</kbd> | Open the selected item or inspect a code point |
-| <kbd>Backspace</kbd> | Go back in Browse or return from the Inspector to its source list |
+| <kbd>Backspace</kbd> | Go back in Browse or return to the previous Inspector or source list |
 | <kbd>Esc</kbd> | Close the current view; quit from the Inspector or Sequence |
 | <kbd>/</kbd> | Open Search from the Inspector; filter the Block list |
 | <kbd>F1</kbd> | Open or close contextual help |

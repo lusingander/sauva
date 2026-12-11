@@ -11,6 +11,7 @@ use crate::{
     help::HelpMove,
     inspector::InspectorMove,
     keybindings::{Command, Context, KeyChord, ResolvedKeymap},
+    mapping_dialog::MappingMove,
     normalization::NormalizationMove,
     search::SearchMove,
     sequence::SequenceMove,
@@ -48,10 +49,6 @@ pub fn action_for_key(state: &AppState, key: KeyEvent, keymap: &ResolvedKeymap) 
         if key.kind == KeyEventKind::Repeat && !command.is_repeatable() {
             return None;
         }
-        if context == Context::Inspector && command == Command::Back && state.inspecting_bookmark()
-        {
-            return Some(Action::ReturnToBookmarks);
-        }
         if context == Context::BrowseBlock
             && command == Command::Close
             && state.browse().unwrap().block_filter().is_some()
@@ -83,6 +80,8 @@ pub fn action_for_key(state: &AppState, key: KeyEvent, keymap: &ResolvedKeymap) 
 pub fn context_for_state(state: &AppState) -> Context {
     if state.property().is_some() {
         Context::Property
+    } else if state.mapping_dialog().is_some() {
+        Context::MappingDialog
     } else if state.copy_dialog().is_some() {
         Context::CopyDialog
     } else {
@@ -137,6 +136,12 @@ fn action_for_command(context: Context, command: Command) -> Option<Action> {
         (X::CopyDialog, C::First) => Some(Action::MoveCopyDialog(CopyMove::First)),
         (X::CopyDialog, C::Last) => Some(Action::MoveCopyDialog(CopyMove::Last)),
         (X::CopyDialog, C::Activate) => Some(Action::CopyDialogSelection),
+        (X::MappingDialog, C::Close) => Some(Action::CloseMappingDialog),
+        (X::MappingDialog, C::MoveUp) => Some(Action::MoveMappingDialog(MappingMove::Previous)),
+        (X::MappingDialog, C::MoveDown) => Some(Action::MoveMappingDialog(MappingMove::Next)),
+        (X::MappingDialog, C::First) => Some(Action::MoveMappingDialog(MappingMove::First)),
+        (X::MappingDialog, C::Last) => Some(Action::MoveMappingDialog(MappingMove::Last)),
+        (X::MappingDialog, C::Activate) => Some(Action::InspectMappingSelection),
         (X::Help, C::Close) => Some(Action::CloseHelp),
         (X::Help, C::MoveUp) => Some(Action::MoveHelp(HelpMove::LineBackward)),
         (X::Help, C::MoveDown) => Some(Action::MoveHelp(HelpMove::LineForward)),
@@ -186,7 +191,7 @@ fn action_for_command(context: Context, command: Command) -> Option<Action> {
         (X::Inspector, C::BrowseRanges) => Some(Action::OpenBrowser(BrowseLevel::Range)),
         (X::Inspector, C::BrowseBlocks) => Some(Action::OpenBrowser(BrowseLevel::Block)),
         (X::Inspector, C::BrowseCodePoints) => Some(Action::OpenBrowser(BrowseLevel::CodePointTable)),
-        (X::Inspector, C::Back) => Some(Action::ReturnToSequence),
+        (X::Inspector, C::Back) => Some(Action::BackInspector),
         (X::Search, C::PreviousResult) => Some(Action::MoveSearch(SearchMove::Previous)),
         (X::Search, C::NextResult) => Some(Action::MoveSearch(SearchMove::Next)),
         (X::Search, C::InspectResult) => Some(Action::InspectSearchResult),
@@ -287,7 +292,7 @@ mod tests {
                 &state,
                 KeyEvent::new(KeyCode::Backspace, KeyModifiers::NONE)
             ),
-            Some(Action::ReturnToBookmarks)
+            Some(Action::BackInspector)
         );
         crate::app::update(&mut state, Action::ToggleHelp);
         assert_eq!(action_for_key(&state, key('m')), None);
@@ -298,6 +303,68 @@ mod tests {
         assert_eq!(
             action_for_key(&search_state(), key('s')),
             Some(Action::EditSearch(InputRequest::InsertChar('s')))
+        );
+    }
+
+    #[test]
+    fn mapping_dialog_keys_own_input_and_yield_to_help() {
+        use crate::{fixtures, inspector::InspectorFieldId};
+
+        let mut state =
+            fixtures::mapping_dialog(CodePoint::from('ß'), InspectorFieldId::UppercaseMapping);
+        let key = |code| KeyEvent::new(code, KeyModifiers::NONE);
+        assert_eq!(context_for_state(&state), Context::MappingDialog);
+        for (code, action) in [
+            (
+                KeyCode::Up,
+                Action::MoveMappingDialog(MappingMove::Previous),
+            ),
+            (KeyCode::Down, Action::MoveMappingDialog(MappingMove::Next)),
+            (
+                KeyCode::Char('g'),
+                Action::MoveMappingDialog(MappingMove::First),
+            ),
+            (
+                KeyCode::Char('G'),
+                Action::MoveMappingDialog(MappingMove::Last),
+            ),
+            (KeyCode::Enter, Action::InspectMappingSelection),
+            (KeyCode::Esc, Action::CloseMappingDialog),
+        ] {
+            assert_eq!(action_for_key(&state, key(code)), Some(action));
+        }
+        for code in [
+            KeyCode::Char('q'),
+            KeyCode::Char('Y'),
+            KeyCode::Char('e'),
+            KeyCode::Char('/'),
+            KeyCode::Left,
+            KeyCode::Backspace,
+        ] {
+            assert_eq!(action_for_key(&state, key(code)), None);
+        }
+        let mut repeat = key(KeyCode::Down);
+        repeat.kind = KeyEventKind::Repeat;
+        assert_eq!(
+            action_for_key(&state, repeat),
+            Some(Action::MoveMappingDialog(MappingMove::Next))
+        );
+        repeat.code = KeyCode::Enter;
+        assert_eq!(action_for_key(&state, repeat), None);
+        crate::app::update(&mut state, Action::ToggleHelp);
+        assert_eq!(
+            action_for_key(&state, key(KeyCode::Esc)),
+            Some(Action::CloseHelp)
+        );
+        assert_eq!(action_for_key(&state, key(KeyCode::Enter)), None);
+        assert_eq!(
+            action_for_key(&state, key(KeyCode::Down)),
+            Some(Action::MoveHelp(HelpMove::LineForward))
+        );
+        crate::app::update(&mut state, Action::CloseHelp);
+        assert_eq!(
+            action_for_key(&state, key(KeyCode::Esc)),
+            Some(Action::CloseMappingDialog)
         );
     }
 
@@ -1203,7 +1270,7 @@ mod tests {
                 &state,
                 KeyEvent::new(KeyCode::Backspace, KeyModifiers::NONE)
             ),
-            Some(Action::ReturnToSequence)
+            Some(Action::BackInspector)
         );
     }
 

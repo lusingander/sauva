@@ -1,0 +1,20 @@
+---
+source: src/ui/render.rs
+expression: text
+---
+ sauva / Inspector
+
+ Properties · U+FDFA                              Relevant
+
+  ┌ Decomposition ─────────────────────────────── U+FDFA ┐
+  │  13  U+0647    ه — ARABIC LETTER HEH                 │
+  │  14  U+0020    <SPACE> — SPACE                       │
+  │  15  U+0648    و — ARABIC LETTER WAW                 │
+  │  16  U+0633    س — ARABIC LETTER SEEN                │
+  │  17  U+0644    ل — ARABIC LETTER LAM                ┃│
+  │  18  U+0645    م — ARABIC LETTER MEEM               ┃│
+  └──────────────────────────────────────────────────────┘
+
+    U+0020 SPACE
+
+ k/j Select  g/G Ends  Enter Inspect  Esc Cancel    F1 Help

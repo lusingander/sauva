@@ -42,7 +42,7 @@ Context: `inspector`.
 | `browse_ranges` | <kbd>r</kbd> | Browse ranges in the current plane |
 | `browse_blocks` | <kbd>b</kbd> | Browse blocks |
 | `browse_code_points` | <kbd>c</kbd> | Browse code points in the current range |
-| `back` | <kbd>Backspace</kbd> | Return to the bookmark list or sequence that opened the Inspector |
+| `back` | <kbd>Backspace</kbd> | Return to the previous Inspector, bookmark list, or sequence |
 
 ## Property
 
@@ -59,6 +59,19 @@ Context: `property`. Open a property's explanation with <kbd>e</kbd> in the Insp
 | `open_reference` | <kbd>o</kbd> | Open the specification in the default browser |
 | `copy_reference_url` | <kbd>y</kbd> | Copy the specification URL |
 | `close` | <kbd>Esc</kbd> | Return to the Inspector |
+
+## Mapping Dialog
+
+Context: `mapping_dialog`. This dialog opens when following a property with multiple mapped code points. The Inspector's bindings are inactive while the dialog is open.
+
+| Command | Keys | Action |
+| --- | --- | --- |
+| `move_up` | <kbd>k</kbd>, <kbd>Up</kbd> | Select the previous mapped code point |
+| `move_down` | <kbd>j</kbd>, <kbd>Down</kbd> | Select the next mapped code point |
+| `first` | <kbd>g</kbd> | Select the first mapped code point |
+| `last` | <kbd>G</kbd> | Select the last mapped code point |
+| `activate` | <kbd>Enter</kbd> | Close the dialog and inspect the selected code point |
+| `close` | <kbd>Esc</kbd> | Cancel and return to the Inspector |
 
 ## Search
 

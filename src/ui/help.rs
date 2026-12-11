@@ -197,7 +197,9 @@ pub fn footer(
         _ => false,
     };
     let inspector_action = if context == Context::Inspector {
-        state.inspector_field().and_then(|field| field.action())
+        state
+            .inspector_field()
+            .and_then(|field| field.action().map(|action| action.label()))
     } else {
         None
     };
@@ -206,7 +208,7 @@ pub fn footer(
         .into_iter()
         .filter_map(|mut item| {
             if context == Context::Inspector && item.commands == [Command::Activate] {
-                item.description = inspector_action?.label();
+                item.description = inspector_action?;
             }
             if matches!(context, Context::BrowseBlock | Context::Bookmarks)
                 && has_filter
@@ -529,6 +531,15 @@ fn help_items(context: Context, has_inspector_parent: bool) -> Vec<HelpItem> {
             item(C::Close, "Cancel and return to the source screen"),
             item(C::Quit, "Quit"),
         ],
+        Context::MappingDialog => vec![
+            item(C::MoveUp, "Select the previous mapped code point"),
+            item(C::MoveDown, "Select the next mapped code point"),
+            item(C::First, "Select the first mapped code point"),
+            item(C::Last, "Select the last mapped code point"),
+            item(C::Activate, "Inspect the selected code point"),
+            item(C::Close, "Cancel and return to the Inspector"),
+            item(C::Quit, "Quit"),
+        ],
         Context::BrowsePlane => vec![
             item(C::MoveUp, "Select the previous plane"),
             item(C::MoveDown, "Select the next plane"),
@@ -692,6 +703,12 @@ fn short_help_items(context: Context, has_inspector_parent: bool) -> Vec<ShortHe
             short(&[C::Close], "Cancel", 0),
             short(&[C::Quit], "Quit", 3),
         ],
+        Context::MappingDialog => vec![
+            short(&[C::MoveUp, C::MoveDown], "Select", 0),
+            short(&[C::First, C::Last], "Ends", 2),
+            short(&[C::Activate], "Inspect", 0),
+            short(&[C::Close], "Cancel", 0),
+        ],
         Context::BrowsePlane => vec![
             short(&[C::MoveUp, C::MoveDown], "Move", 1),
             short(&[C::First, C::Last], "Ends", 3),
@@ -826,6 +843,7 @@ pub fn context_label(context: Context) -> &'static str {
         Context::Normalization => "Normalization",
         Context::NormalizationResult => "Normalization Result",
         Context::CopyDialog => "Copy Dialog",
+        Context::MappingDialog => "Follow Mapping",
         Context::BrowsePlane => "Browse Planes",
         Context::BrowseRange => "Browse Ranges",
         Context::BrowseBlock => "Browse Blocks",

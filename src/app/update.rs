@@ -6,7 +6,8 @@ use crate::{
     bookmarks::Bookmark,
     browser::{BrowseState, BrowseTarget},
     copy_dialog::CopyDialogState,
-    inspector::{InspectorAction, InspectorFieldId},
+    inspector::{InspectorAction, InspectorFieldId, InspectorMove},
+    mapping_dialog::MappingDialogState,
     normalization::NormalizationState,
     property::PropertyState,
     search::SearchState,
@@ -15,6 +16,24 @@ use crate::{
 
 pub fn update(state: &mut AppState, action: Action) {
     // A dialog owns input without replacing the underlying screen or selection.
+    if state.mapping_dialog.is_some()
+        && !matches!(
+            action,
+            Action::Quit
+                | Action::ToggleHelp
+                | Action::CloseHelp
+                | Action::MoveHelp(_)
+                | Action::ResizeHelpViewport { .. }
+                | Action::CloseMappingDialog
+                | Action::MoveMappingDialog(_)
+                | Action::InspectMappingSelection
+                | Action::ResizeMappingDialogViewport(_)
+                | Action::UpdateGlyphPreview(_)
+                | Action::ShowFooterStatus(_)
+        )
+    {
+        return;
+    }
     if state.copy_dialog.is_some()
         && !matches!(
             action,
@@ -57,6 +76,10 @@ pub fn update(state: &mut AppState, action: Action) {
         state.footer_status = None;
     }
     match action {
+        Action::CloseMappingDialog
+        | Action::MoveMappingDialog(_)
+        | Action::InspectMappingSelection
+        | Action::ResizeMappingDialogViewport(_) => update_mapping_dialog(state, action),
         Action::ToggleHelp
         | Action::CloseHelp
         | Action::MoveHelp(_)
@@ -201,7 +224,9 @@ fn update_inspector(state: &mut AppState, action: Action) {
                 .map(|field| PropertyState::new(state.selected, field));
         }
         Action::ActivateInspectorField if !state.help.is_open() => {
-            if let Some(action) = state.inspector_field().and_then(|field| field.action()) {
+            if let Some(field) = state.inspector_field()
+                && let Some(action) = field.action()
+            {
                 match action {
                     InspectorAction::BrowseBlock => {
                         if let Some(browse) = BrowseState::in_block(state.selected) {
@@ -211,6 +236,14 @@ fn update_inspector(state: &mut AppState, action: Action) {
                             refresh_preview_for_change(state, previous_preview);
                         }
                     }
+                    InspectorAction::FollowMapping(code_points) => match code_points.as_slice() {
+                        [code_point] => follow_mapping(state, *code_point),
+                        [] => {}
+                        _ => {
+                            state.mapping_dialog =
+                                Some(MappingDialogState::new(field.label(), code_points.clone()));
+                        }
+                    },
                 }
             }
         }
@@ -256,19 +289,21 @@ fn update_inspector(state: &mut AppState, action: Action) {
             state.view = View::Bookmarks;
             refresh_preview_for_change(state, previous_preview);
         }
-        Action::ReturnToBookmarks if state.inspecting_bookmark => {
+        Action::BackInspector if !state.help.is_open() => {
             let previous_preview = state.preview_code_point();
-            state.view = View::Bookmarks;
+            if let Some((code_point, inspector)) = state.inspector_history.pop() {
+                state.selected = code_point;
+                state.inspector = inspector;
+            } else if state.inspecting_bookmark {
+                state.view = View::Bookmarks;
+            } else if state.sequence.is_some() {
+                state.view = View::Sequence;
+            }
             refresh_preview_for_change(state, previous_preview);
         }
         Action::OpenSearch => {
             state.search.get_or_insert_with(SearchState::default);
             state.view = View::Search;
-        }
-        Action::ReturnToSequence if state.sequence.is_some() && !state.inspecting_bookmark => {
-            let previous_preview = state.preview_code_point();
-            state.view = View::Sequence;
-            refresh_preview_for_change(state, previous_preview);
         }
         _ => {}
     }
@@ -309,6 +344,7 @@ fn update_browser(state: &mut AppState, action: Action) {
                 (browse.advance(), browse.cursor())
             };
             if target == BrowseTarget::Inspector {
+                state.inspector_history.clear();
                 select_code_point(state, cursor);
                 state.view = View::Inspector;
                 state.browse = None;
@@ -356,6 +392,7 @@ fn update_search(state: &mut AppState, action: Action) {
                 .expect("the search view always has search state")
                 .selected_result()
             {
+                state.inspector_history.clear();
                 select_code_point(state, result.code_point());
                 state.view = View::Inspector;
             }
@@ -389,6 +426,9 @@ fn update_bookmarks(state: &mut AppState, action: Action) {
         _ if state.bookmarks.is_editing_filter() => {}
         Action::SwitchBookmarkSort => state.bookmarks.switch_sort(),
         Action::CloseBookmarks => {
+            if state.inspecting_bookmark {
+                state.inspector_history.clear();
+            }
             if let Some(origin) = state.bookmark_origin.take() {
                 select_code_point(state, origin);
             }
@@ -400,6 +440,7 @@ fn update_bookmarks(state: &mut AppState, action: Action) {
         }
         Action::InspectBookmark => {
             if let Some(entry) = state.bookmarks.selected() {
+                state.inspector_history.clear();
                 select_code_point(state, entry.code_point());
                 state.inspecting_bookmark = true;
                 state.view = View::Inspector;
@@ -432,6 +473,7 @@ fn update_sequence(state: &mut AppState, action: Action) {
                 .resize_original_viewport(state.sequence.as_ref().unwrap().analysis(), height);
         }
         Action::InspectSequenceCodePoint => {
+            state.inspector_history.clear();
             state.inspecting_bookmark = false;
             let selected = state
                 .sequence()
@@ -533,6 +575,37 @@ fn update_copy_dialog(state: &mut AppState, action: Action) {
             state.footer_status = Some(status);
         }
         _ => {}
+    }
+}
+
+fn update_mapping_dialog(state: &mut AppState, action: Action) {
+    if state.help.is_open() {
+        return;
+    }
+    let Some(dialog) = state.mapping_dialog.as_mut() else {
+        return;
+    };
+    match action {
+        Action::CloseMappingDialog => state.mapping_dialog = None,
+        Action::MoveMappingDialog(movement) => dialog.move_selection(movement),
+        Action::ResizeMappingDialogViewport(height) => dialog.resize_viewport(height),
+        Action::InspectMappingSelection => {
+            let selected = dialog.selected();
+            state.mapping_dialog = None;
+            follow_mapping(state, selected);
+        }
+        _ => {}
+    }
+}
+
+fn follow_mapping(state: &mut AppState, code_point: CodePoint) {
+    if state.selected != code_point {
+        state
+            .inspector_history
+            .push((state.selected, state.inspector.clone()));
+        state.selected = code_point;
+        state.inspector.move_selection(InspectorMove::First);
+        state.glyph_preview.selection_changed();
     }
 }
 

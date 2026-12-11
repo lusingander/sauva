@@ -18,6 +18,31 @@ pub fn startup() -> AppState {
 }
 
 #[cfg(test)]
+pub fn mapping_dialog(
+    code_point: CodePoint,
+    field: crate::inspector::InspectorFieldId,
+) -> AppState {
+    let mut state = AppState::with_selected(code_point);
+    let metrics =
+        crate::ui::inspector::viewport_metrics(ratatui::layout::Rect::new(0, 0, 100, 30), &state);
+    update(
+        &mut state,
+        Action::ResizeInspectorViewport {
+            viewport_height: metrics.viewport_height,
+            document_height: metrics.document_height,
+            field_ranges: metrics.field_ranges,
+            groups: metrics.groups,
+        },
+    );
+    while state.inspector_field().unwrap().id() != field {
+        update(&mut state, Action::MoveInspector(InspectorMove::NextField));
+    }
+    update(&mut state, Action::ActivateInspectorField);
+    assert!(state.mapping_dialog().is_some());
+    state
+}
+
+#[cfg(test)]
 pub fn sequence() -> AppState {
     let mut state = AppState::with_sequence("A\u{0301} 👩‍💻".to_owned());
     update(

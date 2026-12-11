@@ -13,6 +13,7 @@ mod image;
 mod input;
 mod inspector;
 mod keybindings;
+mod mapping_dialog;
 mod normalization;
 mod output;
 mod preview;

@@ -123,5 +123,33 @@ Sleep 100ms
 
 Hide
 
+Escape
+Sleep 100ms
+Type "q"
+Sleep 100ms
+
+# Mapping dialog: select the combining mark in a canonical decomposition.
+
+Type@1ms "./target/release/sauva --graphics iterm2 U+00E9"
+Enter
+Sleep 1s
+
+Show
+
+Type "G"
+Up
+Sleep 300ms
+Enter
+Sleep 300ms
+Down
+Sleep 300ms
+
+Screenshot "./img/mapping-dialog.png"
+Sleep 100ms
+
+Hide
+
+Escape
+Sleep 100ms
 Type "q"
 Sleep 100ms
