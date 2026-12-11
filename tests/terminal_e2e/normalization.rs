@@ -1,8 +1,8 @@
 use termlens::{Color, Key, Screen};
 
 use crate::support::{
-    TestFiles, command, help_for, normalization_form, press_and_wait, quit, resize_and_wait,
-    selected_sequence_point, spawn, view_is,
+    TestFiles, command, help_for, normalization_form, open_nfkc_result, press_and_wait, quit,
+    resize_and_wait, selected_sequence_point, spawn, view_is,
 };
 
 fn source_sequence(screen: &Screen, count: &str) -> bool {
@@ -23,14 +23,7 @@ fn normalization_group_keys_follow_result_clusters_and_update_the_original_highl
 -> termlens::Result<()> {
     let mut terminal = spawn(command().args(["ﬃ👩‍💻B"]))?;
     terminal.wait_until(|screen| source_sequence(screen, "5 code points"))?;
-    terminal.send(Key::Char('n'))?;
-    terminal.send(Key::Down)?;
-    press_and_wait(&mut terminal, Key::Down, |screen| {
-        normalization_form(screen, "NFKC")
-    })?;
-    press_and_wait(&mut terminal, Key::Enter, |screen| {
-        result_selected(screen, 1, "U+0066")
-    })?;
+    open_nfkc_result(&mut terminal, "U+0066")?;
     for (position, code_point) in [(2, "U+0066"), (3, "U+0069")] {
         terminal.send(Key::Char(']'))?;
         let screen =
@@ -198,14 +191,7 @@ fn normalization_reference_scrolls_on_jumps_and_resizes_without_moving_the_origi
     terminal.wait_until(|screen| source_sequence(screen, "50 code points"))?;
     terminal.send(Key::Down)?;
     terminal.send(Key::Down)?;
-    terminal.send(Key::Char('n'))?;
-    terminal.send(Key::Down)?;
-    press_and_wait(&mut terminal, Key::Down, |screen| {
-        normalization_form(screen, "NFKC")
-    })?;
-    press_and_wait(&mut terminal, Key::Enter, |screen| {
-        result_sequence(screen, "NFKC")
-    })?;
+    open_nfkc_result(&mut terminal, "U+0066")?;
     terminal.send(Key::Char('G'))?;
     let screen = terminal.snapshot_after(|screen| result_selected(screen, 150, "U+0069"))?;
     assert_eq!(screen.cell(13, 7).unwrap().style().bg, Color::Indexed(6));
