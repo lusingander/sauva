@@ -8,13 +8,9 @@ Save code points to revisit them across sessions.
 
 ![Bookmark list](https://raw.githubusercontent.com/lusingander/sauva/refs/heads/master/img/bookmarks.png)
 
-Bookmarks can be sorted by registration time or code point, in ascending or descending order.
+Bookmarks can be sorted by registration time or code point, in ascending or descending order. Customize the time display with [`ui.bookmark_date_format`](../configurations/config-file-format.md#bookmark_date_format).
 
-Filter the list by the displayed name or code point notation, such as `latin`, `U+2192`, or `2192`. Filtering uses ASCII case-insensitive substring matching, ignores leading and trailing ASCII whitespace, and keeps the current sort order. Displayed fallback names such as `Unassigned` are included.
-
-## Registration Time
-
-Customize the display of registration times with [`ui.bookmark_date_format`](../configurations/config-file-format.md#bookmark_date_format).
+Filter by name or code point notation, such as `latin`, `U+2192`, or `2192`. Matching uses substrings and ignores ASCII case and surrounding ASCII whitespace.
 
 ## Storage
 

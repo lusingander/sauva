@@ -11,8 +11,6 @@ The copy dialog copies a character or string as text, a quoted string literal, o
 | Normalization comparison | Whole Text for the selected normalization form |
 | Normalization Result | The selected Code Point, its Grapheme Cluster, or the Whole Text |
 
-A grapheme cluster includes members outside the visible list. Normalization copies use the selected result.
-
 ![Copy a grapheme cluster as a JSON string from Sequence](https://raw.githubusercontent.com/lusingander/sauva/refs/heads/master/img/sequence-copy.png)
 
 ## Formats

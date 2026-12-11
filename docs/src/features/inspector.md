@@ -26,9 +26,9 @@ The Inspector starts in Relevant mode, which omits empty or inapplicable propert
 Some useful distinctions:
 
 - Age is the Unicode version in which the character was introduced. Unicode Version is the version of Sauva's bundled data.
-- Aliases lists formal Unicode name aliases and their types. These aliases can also be searched.
+- Formal Unicode name aliases and their types appear under Aliases. These aliases are searchable.
 - East Asian Width is a Unicode property. Actual terminal cell width also depends on the terminal and its rendering rules.
-- Case shows full Unicode mappings as code points and names, including mappings to multiple characters such as `ß` → `SS`. These are the default mappings for a single code point; language-specific and context-dependent rules are not applied. Case Folding shows the default full mapping used for caseless matching.
+- Case shows full Unicode mappings as code points and names, including expansions such as `ß` → `SS`. Mappings use Unicode defaults without language-specific or contextual rules. Case Folding provides the default full mapping for caseless matching.
 - Numeric Type distinguishes `Decimal`, `Digit`, and `Numeric`. Numeric Value preserves exact integers and fractions, such as `0`, `4`, and `1/2`, including values for numeric ideographs.
 - Decomposition shows the character's Unicode decomposition mapping. To compare the normalized forms of a string, use [Normalization](./normalization.md) from Sequence.
 
@@ -38,17 +38,15 @@ See [Glyph Preview](../configurations/glyph-preview.md) for font settings and sp
 
 The Block action opens [code points in the block](./browse.md#blocks).
 
-Case mappings and Decomposition can be followed to inspect their mapped code points. A single code point opens directly in the Inspector. When a mapping contains multiple code points, a dialog lets you choose one, preserving their order and repeated characters.
+Case mappings and Decomposition let you inspect mapped code points. A mapping with multiple code points opens a dialog to choose one.
 
 ![Mapping dialog](https://raw.githubusercontent.com/lusingander/sauva/refs/heads/master/img/mapping-dialog.png)
 
 ## Property Explanations
 
-Property explanations cover a property's meaning, possible values or format, notes, and a specification reference. Explanations are bundled with Sauva and can be read offline, including for unavailable values shown in All mode.
+Property explanations describe meanings and values and are available offline. Their specification references can be opened in a browser or copied as URLs.
 
 ![Property explanation](https://raw.githubusercontent.com/lusingander/sauva/refs/heads/master/img/property-explanation.png)
-
-Specification references can be opened in your default browser or copied as URLs.
 
 ## Copying Values
 

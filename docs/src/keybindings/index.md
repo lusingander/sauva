@@ -187,8 +187,6 @@ Context: `copy_dialog`. These bindings apply to the dialog opened from Inspector
 | `activate` | <kbd>Enter</kbd> | Copy the selected target and format |
 | `close` | <kbd>Esc</kbd> | Cancel and return to the source screen |
 
-Global <kbd>F1</kbd> opens the shared Copy Dialog help. Global <kbd>Ctrl-C</kbd> still quits.
-
 ## Browse Lists
 
 Contexts: `browse_plane`, `browse_range`, and `browse_block`.
