@@ -11,7 +11,7 @@ sauva U+2192
 
 ## Properties
 
-The Inspector starts in **Relevant** mode.
+The Inspector starts in **Relevant** mode, which omits empty or inapplicable properties. **All** mode shows every field, including default and unavailable values.
 
 | Section | Fields |
 | --- | --- |
@@ -22,17 +22,6 @@ The Inspector starts in **Relevant** mode.
 | Encoding | UTF-8, UTF-16, HTML Decimal, HTML Hex, Rust char, Unicode Escape |
 | Normalization | Decomposition Type, Decomposition |
 | Data | Unicode Version |
-
-In **Relevant** mode:
-
-- **Aliases**, **Decomposition Type**, and **Decomposition** appear only when present. Empty sections are omitted.
-- **Canonical Combining Class** appears for combining marks, including those with a value of `0`, and for any code point with a nonzero value.
-- **Default Ignorable** appears only when its value is `Yes`.
-- **Case** fields appear only when their mapping differs from the selected code point.
-- **Numeric Type** and **Numeric Value** appear together when a numeric value exists, including `0`.
-- **Encoding** shows the available representations. For surrogates, it shows one explanation instead of unavailable fields.
-
-The remaining fields are always shown, including default values for unassigned code points. **All** mode shows every field, including `None`, `No`, `0`, and unavailable values. Unchanged case mappings show the selected code point itself. Code points without a numeric value show Numeric Type `None` and Numeric Value `NaN`.
 
 Some useful distinctions:
 
