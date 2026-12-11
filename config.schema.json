@@ -380,6 +380,12 @@
         "open_copy_dialog": {
           "$ref": "#/definitions/keyArray"
         },
+        "explain_property": {
+          "$ref": "#/definitions/keyArray"
+        },
+        "toggle_properties": {
+          "$ref": "#/definitions/keyArray"
+        },
         "search": {
           "$ref": "#/definitions/keyArray"
         },
@@ -404,6 +410,21 @@
         "back": {
           "$ref": "#/definitions/keyArray"
         }
+      },
+      "additionalProperties": false
+    },
+    "propertyKeybindings": {
+      "type": "object",
+      "properties": {
+        "close": { "$ref": "#/definitions/keyArray" },
+        "move_up": { "$ref": "#/definitions/keyArray" },
+        "move_down": { "$ref": "#/definitions/keyArray" },
+        "page_up": { "$ref": "#/definitions/keyArray" },
+        "page_down": { "$ref": "#/definitions/keyArray" },
+        "first": { "$ref": "#/definitions/keyArray" },
+        "last": { "$ref": "#/definitions/keyArray" },
+        "open_reference": { "$ref": "#/definitions/keyArray" },
+        "copy_reference_url": { "$ref": "#/definitions/keyArray" }
       },
       "additionalProperties": false
     },
@@ -712,6 +733,9 @@
         },
         "inspector": {
           "$ref": "#/definitions/inspectorKeybindings"
+        },
+        "property": {
+          "$ref": "#/definitions/propertyKeybindings"
         },
         "search": {
           "$ref": "#/definitions/searchKeybindings"
