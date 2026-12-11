@@ -1,6 +1,27 @@
-use termlens::Key;
+use termlens::{Key, Screen};
 
 use crate::support::{command, footer_contains, quit, resize_and_wait, spawn};
+
+fn search_open(screen: &Screen) -> bool {
+    screen.row_text(0).trim() == "sauva / Search"
+        && footer_contains(screen, &["Esc Close", "F1 Help"])
+}
+
+fn search_empty(screen: &Screen) -> bool {
+    search_open(screen) && screen.contains("Search by name or alias, code point, or character")
+}
+
+fn search_query(screen: &Screen, query: &str) -> bool {
+    search_open(screen) && screen.row_text(2).contains(query)
+}
+
+fn inspector_at(screen: &Screen, code_point: &str) -> bool {
+    screen.row_text(0).trim() == "sauva / Inspector"
+        && screen.row_text(2).contains(code_point)
+        && screen.contains("Identity")
+        // The Inspector remains visible behind dialogs; its footer identifies the active context.
+        && footer_contains(screen, &["/ Search", "Y Copy..."])
+}
 
 #[test]
 fn searches_for_a_name_and_opens_the_result_in_the_inspector() -> termlens::Result<()> {
@@ -8,21 +29,16 @@ fn searches_for_a_name_and_opens_the_result_in_the_inspector() -> termlens::Resu
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
 
     terminal.send(Key::Char('/'))?;
-    terminal.wait_until(|screen| {
-        screen.contains("Search")
-            && screen.contains("Search by name or alias, code point, or character")
-    })?;
+    terminal.wait_until(search_empty)?;
     terminal.send_str("rightwards arrow")?;
     terminal.wait_until(|screen| {
-        screen.contains("rightwards arrow")
+        search_query(screen, "rightwards arrow")
             && screen.contains("U+2192")
             && screen.contains("RIGHTWARDS ARROW")
     })?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
-        screen.contains("Identity")
-            && screen.contains("U+2192")
-            && screen.contains("RIGHTWARDS ARROW")
+        inspector_at(screen, "U+2192") && screen.contains("RIGHTWARDS ARROW")
     })?;
 
     quit(&mut terminal)?;
@@ -35,10 +51,11 @@ fn searches_for_a_name_alias_and_explains_the_match() -> termlens::Result<()> {
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
 
     terminal.send(Key::Char('/'))?;
-    terminal.wait_until(|screen| screen.contains("Search by name or alias"))?;
+    terminal.wait_until(search_empty)?;
     terminal.send_str("latin capital letter gha")?;
     terminal.wait_until(|screen| {
-        screen.contains("U+01A2")
+        search_query(screen, "latin capital letter gha")
+            && screen.contains("U+01A2")
             && screen.contains("LATIN CAPITAL LETTER GHA")
             && screen.contains("Matched Alias")
             && screen.contains("correction")
@@ -47,9 +64,7 @@ fn searches_for_a_name_alias_and_explains_the_match() -> termlens::Result<()> {
 
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
-        screen.contains("Identity")
-            && screen.contains("U+01A2")
-            && screen.contains("LATIN CAPITAL LETTER OI")
+        inspector_at(screen, "U+01A2") && screen.contains("LATIN CAPITAL LETTER OI")
     })?;
 
     quit(&mut terminal)?;
@@ -62,36 +77,32 @@ fn reopens_search_and_corrects_a_query_with_no_results() -> termlens::Result<()>
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
 
     terminal.send(Key::Char('/'))?;
-    terminal.wait_until(|screen| screen.contains("Search by name or alias"))?;
+    terminal.wait_until(search_empty)?;
     terminal.send_str("rightwards arrox")?;
     terminal.snapshot_after(|screen| {
-        screen.contains("rightwards arrox") && screen.contains("No matching characters")
+        search_query(screen, "rightwards arrox") && screen.contains("No matching characters")
     })?;
 
     terminal.send(Key::Esc)?;
     terminal.snapshot_after(|screen| {
-        screen.contains("Identity") && screen.contains("LATIN CAPITAL LETTER A")
+        inspector_at(screen, "U+0041") && screen.contains("LATIN CAPITAL LETTER A")
     })?;
     terminal.send(Key::Char('/'))?;
     let reopened = terminal.snapshot_after(|screen| {
-        screen.contains("Search")
-            && screen.contains("rightwards arrox")
-            && screen.contains("No matching characters")
+        search_query(screen, "rightwards arrox") && screen.contains("No matching characters")
     })?;
     insta::assert_snapshot!(reopened.with_styles());
 
     terminal.send(Key::Backspace)?;
     terminal.send(Key::Char('w'))?;
     terminal.snapshot_after(|screen| {
-        screen.contains("rightwards arrow")
+        search_query(screen, "rightwards arrow")
             && screen.contains("U+2192")
             && screen.contains("RIGHTWARDS ARROW")
     })?;
     terminal.send(Key::Enter)?;
     terminal.snapshot_after(|screen| {
-        screen.contains("Identity")
-            && screen.contains("U+2192")
-            && screen.contains("RIGHTWARDS ARROW")
+        inspector_at(screen, "U+2192") && screen.contains("RIGHTWARDS ARROW")
     })?;
 
     quit(&mut terminal)?;
@@ -104,33 +115,25 @@ fn keeps_the_search_result_selected_across_terminal_resizes() -> termlens::Resul
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
 
     terminal.send(Key::Char('/'))?;
-    terminal.wait_until(|screen| screen.contains("Search by name or alias"))?;
+    terminal.wait_until(search_empty)?;
     terminal.send_str("U+2192")?;
     terminal.snapshot_after(|screen| {
-        screen.contains("Search")
-            && screen.contains("U+2192")
-            && screen.contains("RIGHTWARDS ARROW")
+        search_query(screen, "U+2192") && screen.contains("RIGHTWARDS ARROW")
     })?;
 
     let minimum = resize_and_wait(&mut terminal, 60, 16, |screen| {
-        screen.contains("Search")
-            && screen.contains("U+2192")
-            && screen.contains("RIGHTWARDS ARROW")
-            && footer_contains(screen, &["Esc Close", "F1 Help"])
+        search_query(screen, "U+2192") && screen.contains("RIGHTWARDS ARROW")
     })?;
     insta::assert_snapshot!(minimum.with_styles());
 
     resize_and_wait(&mut terminal, 100, 30, |screen| {
-        screen.contains("Selection")
-            && screen.contains("U+2192")
+        search_query(screen, "U+2192")
+            && screen.contains("Selection")
             && screen.contains("RIGHTWARDS ARROW")
-            && footer_contains(screen, &["Esc Close", "F1 Help"])
     })?;
     terminal.send(Key::Enter)?;
     terminal.snapshot_after(|screen| {
-        screen.contains("Identity")
-            && screen.contains("U+2192")
-            && screen.contains("RIGHTWARDS ARROW")
+        inspector_at(screen, "U+2192") && screen.contains("RIGHTWARDS ARROW")
     })?;
 
     quit(&mut terminal)?;
@@ -143,10 +146,13 @@ fn search_help_does_not_edit_the_query_or_lose_the_result() -> termlens::Result<
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
 
     terminal.send(Key::Char('/'))?;
-    terminal.wait_until(|screen| screen.contains("Search by name or alias"))?;
+    terminal.wait_until(search_empty)?;
     terminal.send_str("U+2192")?;
-    terminal
-        .wait_until(|screen| screen.contains("1 result") && screen.contains("RIGHTWARDS ARROW"))?;
+    terminal.wait_until(|screen| {
+        search_query(screen, "U+2192")
+            && screen.contains("1 result")
+            && screen.contains("RIGHTWARDS ARROW")
+    })?;
 
     terminal.send(Key::F(1))?;
     terminal.snapshot_after(|screen| {
@@ -157,18 +163,15 @@ fn search_help_does_not_edit_the_query_or_lose_the_result() -> termlens::Result<
     terminal.send(Key::Char('x'))?;
     terminal.send(Key::F(1))?;
     let screen = terminal.snapshot_after(|screen| {
-        screen.contains("Search")
+        search_query(screen, "U+2192")
             && screen.contains("1 result")
-            && screen.contains("U+2192")
             && screen.contains("RIGHTWARDS ARROW")
     })?;
     assert!(!screen.contains("U+2192x"), "{screen}");
 
     terminal.send(Key::Enter)?;
     terminal.snapshot_after(|screen| {
-        screen.contains("Identity")
-            && screen.contains("U+2192")
-            && screen.contains("RIGHTWARDS ARROW")
+        inspector_at(screen, "U+2192") && screen.contains("RIGHTWARDS ARROW")
     })?;
 
     quit(&mut terminal)?;
