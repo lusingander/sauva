@@ -1,7 +1,8 @@
 use termlens::{Key, Screen};
 
 use crate::support::{
-    command, footer_contains, press_and_wait, quit, resize_and_wait, spawn, type_and_wait,
+    command, footer_contains, press_and_wait, quit, resize_and_wait, selected_list_item, spawn,
+    type_and_wait,
 };
 
 fn search_open(screen: &Screen) -> bool {
@@ -110,24 +111,26 @@ fn keeps_the_search_result_selected_across_terminal_resizes() -> termlens::Resul
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
 
     press_and_wait(&mut terminal, Key::Char('/'), search_empty)?;
-    terminal.send_str("U+2192")?;
-    terminal.snapshot_after(|screen| {
-        search_query(screen, "U+2192") && screen.contains("RIGHTWARDS ARROW")
+    type_and_wait(&mut terminal, "rightwards arrow", |screen| {
+        search_query(screen, "rightwards arrow") && selected_list_item(screen, "U+2192")
+    })?;
+    press_and_wait(&mut terminal, Key::Down, |screen| {
+        search_query(screen, "rightwards arrow") && selected_list_item(screen, "U+219B")
     })?;
 
     let minimum = resize_and_wait(&mut terminal, 60, 16, |screen| {
-        search_query(screen, "U+2192") && screen.contains("RIGHTWARDS ARROW")
+        search_query(screen, "rightwards arrow") && selected_list_item(screen, "U+219B")
     })?;
     insta::assert_snapshot!(minimum.with_styles());
 
     resize_and_wait(&mut terminal, 100, 30, |screen| {
-        search_query(screen, "U+2192")
+        search_query(screen, "rightwards arrow")
             && screen.contains("Selection")
-            && screen.contains("RIGHTWARDS ARROW")
+            && selected_list_item(screen, "U+219B")
     })?;
     terminal.send(Key::Enter)?;
     terminal.snapshot_after(|screen| {
-        inspector_at(screen, "U+2192") && screen.contains("RIGHTWARDS ARROW")
+        inspector_at(screen, "U+219B") && screen.contains("RIGHTWARDS ARROW WITH STROKE")
     })?;
 
     quit(&mut terminal)?;

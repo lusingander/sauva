@@ -2,21 +2,21 @@
 source: tests/terminal_e2e/search.rs
 expression: minimum.with_styles()
 ---
-size: 60x16  cursor: 2,15
+size: 60x16  cursor: 2,25
  sauva / Search
 
- Search  U+2192
+ Search  rightwards arrow
 ───────────────────────────────────────────────────────────
- Results                                          1 result
-   →   U+2192    RIGHTWARDS ARROW
-
-
-
-
-
-
-
-
+ Results                                        97 results
+   →   U+2192    RIGHTWARDS ARROW                         ┃
+   ↛   U+219B    RIGHTWARDS ARROW WITH STROKE
+   ↣   U+21A3    RIGHTWARDS ARROW WITH TAIL
+   ↦   U+21A6    RIGHTWARDS ARROW FROM BAR
+   ↪   U+21AA    RIGHTWARDS ARROW WITH HOOK
+   ↬   U+21AC    RIGHTWARDS ARROW WITH LOOP
+   ↴   U+21B4    RIGHTWARDS ARROW WITH CORNER DOWNWARDS
+   ⇄   U+21C4    RIGHTWARDS ARROW OVER LEFTWARDS ARROW
+   ⇥   U+21E5    RIGHTWARDS ARROW TO BAR
 
  ↑/↓ Move  Enter Inspect  Esc Close  C-c Quit       F1 Help
 
@@ -24,6 +24,14 @@ styles:
 0: 0-5 fg=6 bold
 2: 1-8 fg=8
 3: 0-58 fg=8
-4: 1-7 fg=4 bold; 50-57 fg=8
-5: 2-6 fg=0 bg=6; 7-12 fg=0 bg=6 bold; 13-57 fg=0 bg=6
+4: 1-7 fg=4 bold; 48-57 fg=8
+5: 17-32 fg=3 bold; 58 fg=8
+6: 2-16 fg=0 bg=6; 17-32 fg=0 bg=6 bold; 33-57 fg=0 bg=6
+7: 17-32 fg=3 bold
+8: 17-32 fg=3 bold
+9: 17-32 fg=3 bold
+10: 17-32 fg=3 bold
+11: 17-32 fg=3 bold
+12: 17-32 fg=3 bold
+13: 17-32 fg=3 bold
 15: 1-3 fg=3; 4-8 fg=8; 11-15 fg=3; 16-23 fg=8; 26-28 fg=3; 29-34 fg=8; 37-39 fg=3; 40-44 fg=8; 52-53 fg=3; 54-58 fg=8
