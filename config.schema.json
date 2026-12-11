@@ -253,7 +253,7 @@
       "type": "object",
       "properties": {
         "input_cursor": {
-          "description": "Cursor shown in search and block filter inputs. Text mode inserts a visible one-cell character at the input position; runtime validation checks its terminal width.",
+          "description": "Cursor shown in search and filter inputs. Text mode inserts a visible one-cell character at the input position; runtime validation checks its terminal width.",
           "oneOf": [
             {
               "const": "native"
@@ -447,7 +447,16 @@
         "last": { "$ref": "#/definitions/keyArray" },
         "activate": { "$ref": "#/definitions/keyArray" },
         "toggle_bookmark": { "$ref": "#/definitions/keyArray" },
-        "switch_sort": { "$ref": "#/definitions/keyArray" }
+        "switch_sort": { "$ref": "#/definitions/keyArray" },
+        "filter": { "$ref": "#/definitions/keyArray" }
+      },
+      "additionalProperties": false
+    },
+    "bookmarkFilterKeybindings": {
+      "type": "object",
+      "properties": {
+        "apply": { "$ref": "#/definitions/keyArray" },
+        "close": { "$ref": "#/definitions/keyArray" }
       },
       "additionalProperties": false
     },
@@ -756,6 +765,9 @@
         },
         "bookmarks": {
           "$ref": "#/definitions/bookmarkKeybindings"
+        },
+        "bookmarks_filter": {
+          "$ref": "#/definitions/bookmarkFilterKeybindings"
         },
         "sequence": {
           "$ref": "#/definitions/sequenceKeybindings"
