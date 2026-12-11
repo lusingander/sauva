@@ -374,6 +374,9 @@
         "last": {
           "$ref": "#/definitions/keyArray"
         },
+        "activate": {
+          "$ref": "#/definitions/keyArray"
+        },
         "copy_value": {
           "$ref": "#/definitions/keyArray"
         },
