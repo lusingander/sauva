@@ -2,91 +2,15 @@ use std::fs;
 
 use rstest::rstest;
 use tempfile::tempdir;
-use termlens::{Color, Key, Screen, Terminal};
+use termlens::{Color, Key, Terminal};
 
-fn spawn(graphics: &str) -> termlens::Result<Terminal> {
-    termlens::bin!("sauva", size(100, 30), args(["--graphics", graphics]))
-}
+#[path = "terminal_e2e/support.rs"]
+mod support;
 
-fn selected_property(screen: &Screen, label: &str) -> bool {
-    (0..screen.rows()).any(|row| {
-        screen.row_text(row).trim_start().starts_with(label)
-            && screen.cell(row, 3).unwrap().style().bg == Color::Indexed(6)
-    })
-}
-
-fn selected_list_item(screen: &Screen, code_point: &str) -> bool {
-    (3..screen.rows()).any(|row| {
-        screen
-            .row_text(row)
-            .split('│')
-            .next()
-            .unwrap()
-            .contains(code_point)
-            && screen.cell(row, 3).unwrap().style().bg == Color::Indexed(6)
-    })
-}
-
-fn selected_sequence_point(screen: &Screen, position: usize, code_point: &str) -> bool {
-    let result = (2..screen.rows()).find_map(|row| {
-        let text = screen.row_text(row);
-        ["NFC Result", "NFD Result", "NFKC Result", "NFKD Result"]
-            .into_iter()
-            .find_map(|title| text.find(title).map(|column| (row, column)))
-    });
-    let (heading, left) = result.unwrap_or((2, 0));
-    let needle = format!("{position}  {code_point}");
-    (heading + 1..screen.rows() - 1).any(|row| {
-        let text = screen.row_text(row);
-        text.match_indices(&needle).any(|(offset, _)| {
-            let column = text[..offset].chars().count();
-            column >= left
-                && text[..offset]
-                    .chars()
-                    .next_back()
-                    .is_none_or(char::is_whitespace)
-                && screen.cell(row, column as u16).unwrap().style().bg == Color::Indexed(6)
-        })
-    })
-}
-
-fn selected_mapping_point(screen: &Screen, position: usize, code_point: &str) -> bool {
-    let needle = format!("{position}  {code_point}");
-    (2..screen.rows() - 1).any(|row| {
-        let text = screen.row_text(row);
-        text.match_indices(&needle).any(|(offset, _)| {
-            let column = text[..offset].chars().count();
-            text[..offset]
-                .chars()
-                .next_back()
-                .is_none_or(char::is_whitespace)
-                && screen.cell(row, column as u16).unwrap().style().bg == Color::Indexed(6)
-        })
-    })
-}
-
-fn footer_contains(screen: &Screen, texts: &[&str]) -> bool {
-    let footer = screen.row_text(screen.rows() - 1);
-    texts.iter().all(|text| footer.contains(text))
-}
-
-fn resize_and_wait(
-    terminal: &mut Terminal,
-    columns: u16,
-    rows: u16,
-    mut ready: impl FnMut(&Screen) -> bool,
-) -> termlens::Result<Screen> {
-    // The grid resizes before the app repaints, so ready must identify the new layout.
-    terminal.resize(columns, rows)?;
-    terminal.snapshot_after(|screen| screen.size() == (columns, rows) && ready(screen))
-}
-
-fn quit(terminal: &mut Terminal) -> termlens::Result<()> {
-    terminal.send(Key::Char('q'))?;
-    let status = terminal.wait_exit()?;
-    assert!(status.success(), "exit status: {status}");
-    Ok(())
-}
+use crate::support::{
+    footer_contains, quit, resize_and_wait, selected_list_item, selected_mapping_point,
+    selected_property, selected_sequence_point, spawn,
+};
 
 #[test]
 fn follows_a_single_case_mapping_and_returns_to_the_source_inspector() -> termlens::Result<()> {
