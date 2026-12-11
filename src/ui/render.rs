@@ -210,7 +210,7 @@ mod tests {
             MINIMUM_SIZE, STANDARD_SIZE, WIDE_SIZE, browser_list_height, search_result_height,
             sequence_list_height,
         },
-        ui::theme::{DifferenceColors, SelectionColors, StatusColors},
+        ui::theme::{DifferenceColors, InactiveSelectionColors, SelectionColors, StatusColors},
     };
 
     #[rstest::rstest]
@@ -1086,6 +1086,10 @@ mod tests {
             selection: SelectionColors {
                 fg: Color::White,
                 bg: Color::DarkGray,
+            },
+            inactive_selection: InactiveSelectionColors {
+                fg: Color::LightCyan,
+                bg: Color::Red,
             },
             difference: DifferenceColors {
                 fg: Color::Black,

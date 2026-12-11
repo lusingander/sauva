@@ -364,6 +364,9 @@ mod tests {
                 [color.selection]
                 fg = "white"
                 bg = "blue"
+
+                [color.inactive_selection]
+                fg = "yellow"
             "##,
         )
         .unwrap();
@@ -383,6 +386,8 @@ mod tests {
         assert_eq!(config.color_theme().status.warning, Color::Yellow);
         assert_eq!(config.color_theme().selection.fg, Color::White);
         assert_eq!(config.color_theme().selection.bg, Color::Blue);
+        assert_eq!(config.color_theme().inactive_selection.fg, Color::Yellow);
+        assert_eq!(config.color_theme().inactive_selection.bg, Color::DarkGray);
     }
 
     #[test]

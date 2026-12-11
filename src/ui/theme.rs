@@ -25,6 +25,17 @@ impl SelectionColors {
 
 #[optional(derives = [Debug, Deserialize], attrs = [serde(deny_unknown_fields)])]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, SmartDefault)]
+pub struct InactiveSelectionColors {
+    #[default(Color::White)]
+    #[serde(serialize_with = "serialize_color")]
+    pub fg: Color,
+    #[default(Color::DarkGray)]
+    #[serde(serialize_with = "serialize_color")]
+    pub bg: Color,
+}
+
+#[optional(derives = [Debug, Deserialize], attrs = [serde(deny_unknown_fields)])]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, SmartDefault)]
 pub struct DifferenceColors {
     #[default(Color::Black)]
     #[serde(serialize_with = "serialize_color")]
@@ -90,6 +101,8 @@ pub struct ColorTheme {
     pub link: Color,
     #[nested]
     pub selection: SelectionColors,
+    #[nested]
+    pub inactive_selection: InactiveSelectionColors,
     /// Background emphasis for changed normalization spans, independent of the selection colors.
     #[nested]
     pub difference: DifferenceColors,
@@ -126,6 +139,17 @@ where
 }
 
 impl ColorTheme {
+    pub fn selection_colors(self, focused: bool) -> SelectionColors {
+        if focused {
+            self.selection
+        } else {
+            SelectionColors {
+                fg: self.inactive_selection.fg,
+                bg: self.inactive_selection.bg,
+            }
+        }
+    }
+
     pub fn base_style(self) -> Style {
         Style::new().fg(self.fg).bg(self.bg)
     }
@@ -194,6 +218,8 @@ mod tests {
         assert_eq!(theme.link, Color::Rgb(0x65, 0x43, 0x21));
         assert_eq!(theme.selection.fg, Color::Black);
         assert_eq!(theme.selection.bg, Color::Red);
+        assert_eq!(theme.inactive_selection.fg, Color::White);
+        assert_eq!(theme.inactive_selection.bg, Color::DarkGray);
         assert_eq!(theme.status.info, Color::Green);
         assert_eq!(theme.status.warning, Color::LightRed);
     }
@@ -212,6 +238,28 @@ mod tests {
             theme.match_style(true),
             theme.selection.style().add_modifier(Modifier::BOLD)
         );
+    }
+
+    #[rstest::rstest]
+    #[case("", Color::White, Color::DarkGray)]
+    #[case("fg = 'yellow'", Color::Yellow, Color::DarkGray)]
+    #[case("bg = 'blue'", Color::White, Color::Blue)]
+    fn inactive_selection_colors_keep_their_own_defaults(
+        #[case] fields: &str,
+        #[case] fg: Color,
+        #[case] bg: Color,
+    ) {
+        let config: OptionalColorTheme = toml::from_str(&format!(
+            r#"
+                [inactive_selection]
+                {fields}
+            "#,
+        ))
+        .unwrap();
+        let theme: ColorTheme = config.into();
+
+        assert_eq!(theme.selection_colors(true), theme.selection);
+        assert_eq!(theme.selection_colors(false), SelectionColors { fg, bg });
     }
 
     #[test]
