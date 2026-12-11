@@ -711,7 +711,6 @@ mod tests {
             Action::MoveMappingDialog(crate::mapping_dialog::MappingMove::Last),
         );
         let text = render_to_text(&state, 60, 16);
-        assert!(text.contains("18/18"));
         assert!(text.contains("18  U+0645"));
         insta::assert_snapshot!(text);
     }

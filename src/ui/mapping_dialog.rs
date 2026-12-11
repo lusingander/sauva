@@ -67,14 +67,7 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState, theme: &ColorThem
         .border_style(theme.border_style())
         .style(theme.base_style())
         .title(Line::styled(" Follow Mapping ", theme.heading_style()))
-        .title(Line::styled(format!(" {} ", state.selected()), muted).right_aligned())
-        .title_bottom(
-            Line::styled(
-                format!(" {}/{} ", dialog.selected_index() + 1, count),
-                muted,
-            )
-            .right_aligned(),
-        );
+        .title(Line::styled(format!(" {} ", state.selected()), muted).right_aligned());
     frame.render_widget(Clear, layout.background);
     frame.render_widget(
         Block::default().style(theme.base_style()),

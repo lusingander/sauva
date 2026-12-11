@@ -50,6 +50,21 @@ fn selected_sequence_point(screen: &Screen, position: usize, code_point: &str) -
     })
 }
 
+fn selected_mapping_point(screen: &Screen, position: usize, code_point: &str) -> bool {
+    let needle = format!("{position}  {code_point}");
+    (2..screen.rows() - 1).any(|row| {
+        let text = screen.row_text(row);
+        text.match_indices(&needle).any(|(offset, _)| {
+            let column = text[..offset].chars().count();
+            text[..offset]
+                .chars()
+                .next_back()
+                .is_none_or(char::is_whitespace)
+                && screen.cell(row, column as u16).unwrap().style().bg == Color::Indexed(6)
+        })
+    })
+}
+
 fn footer_contains(screen: &Screen, texts: &[&str]) -> bool {
     let footer = screen.row_text(screen.rows() - 1);
     texts.iter().all(|text| footer.contains(text))
@@ -104,22 +119,22 @@ fn chooses_a_mapping_component_after_help_resizing_and_cancellation() -> termlen
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
         screen.contains("Follow Mapping")
-            && screen.contains("1/2")
+            && selected_mapping_point(screen, 1, "U+0065")
             && footer_contains(screen, &["Enter Inspect", "Esc Cancel"])
     })?;
     terminal.send(Key::Down)?;
-    terminal.wait_until(|screen| screen.contains("2/2"))?;
+    terminal.wait_until(|screen| selected_mapping_point(screen, 2, "U+0301"))?;
     terminal.send(Key::F(1))?;
     terminal.wait_until(|screen| screen.contains("Keybindings · Follow Mapping"))?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
         screen.contains("Follow Mapping")
-            && screen.contains("2/2")
+            && selected_mapping_point(screen, 2, "U+0301")
             && !screen.contains("Keybindings")
     })?;
     resize_and_wait(&mut terminal, 60, 16, |screen| {
         screen.row_text(5).contains("Follow Mapping")
-            && screen.contains("2/2")
+            && selected_mapping_point(screen, 2, "U+0301")
             && footer_contains(screen, &["Enter Inspect", "Esc Cancel"])
     })?;
     terminal.send(Key::Esc)?;
@@ -129,9 +144,11 @@ fn chooses_a_mapping_component_after_help_resizing_and_cancellation() -> termlen
             && selected_property(screen, "Decomposition")
     })?;
     terminal.send(Key::Enter)?;
-    terminal.wait_until(|screen| screen.contains("Follow Mapping") && screen.contains("1/2"))?;
+    terminal.wait_until(|screen| {
+        screen.contains("Follow Mapping") && selected_mapping_point(screen, 1, "U+0065")
+    })?;
     terminal.send(Key::Down)?;
-    terminal.wait_until(|screen| screen.contains("2/2"))?;
+    terminal.wait_until(|screen| selected_mapping_point(screen, 2, "U+0301"))?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
         !screen.contains("Follow Mapping") && screen.row_text(2).contains("U+0301")
@@ -176,16 +193,16 @@ fn follows_long_mappings_with_custom_dialog_bindings() -> termlens::Result<()> {
     terminal.send(Key::F(2))?;
     terminal.wait_until(|screen| {
         screen.contains("Follow Mapping")
-            && screen.contains("1/18")
+            && selected_mapping_point(screen, 1, "U+0635")
             && footer_contains(screen, &["F3 Inspect", "F4 Cancel"])
     })?;
     terminal.send(Key::Char('n'))?;
-    terminal.wait_until(|screen| screen.contains("2/18"))?;
+    terminal.wait_until(|screen| selected_mapping_point(screen, 2, "U+0644"))?;
     terminal.send(Key::Char('G'))?;
-    terminal.wait_until(|screen| screen.contains("18/18"))?;
+    terminal.wait_until(|screen| selected_mapping_point(screen, 18, "U+0645"))?;
     resize_and_wait(&mut terminal, 60, 16, |screen| {
         screen.row_text(3).contains("Follow Mapping")
-            && screen.contains("18/18")
+            && selected_mapping_point(screen, 18, "U+0645")
             && footer_contains(screen, &["F3 Inspect", "F4 Cancel"])
     })?;
     terminal.send(Key::F(3))?;
@@ -197,7 +214,9 @@ fn follows_long_mappings_with_custom_dialog_bindings() -> termlens::Result<()> {
         screen.row_text(2).contains("U+FDFA") && selected_property(screen, "Decomposition")
     })?;
     terminal.send(Key::F(2))?;
-    terminal.wait_until(|screen| screen.contains("Follow Mapping") && screen.contains("1/18"))?;
+    terminal.wait_until(|screen| {
+        screen.contains("Follow Mapping") && selected_mapping_point(screen, 1, "U+0635")
+    })?;
     terminal.send(Key::F(4))?;
     terminal.wait_until(|screen| {
         !screen.contains("Follow Mapping")
