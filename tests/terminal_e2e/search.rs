@@ -1,6 +1,8 @@
 use termlens::{Key, Screen};
 
-use crate::support::{command, footer_contains, quit, resize_and_wait, spawn};
+use crate::support::{
+    command, footer_contains, press_and_wait, quit, resize_and_wait, spawn, type_and_wait,
+};
 
 fn search_open(screen: &Screen) -> bool {
     screen.row_text(0).trim() == "sauva / Search"
@@ -28,16 +30,13 @@ fn searches_for_a_name_and_opens_the_result_in_the_inspector() -> termlens::Resu
     let mut terminal = spawn(command())?;
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
 
-    terminal.send(Key::Char('/'))?;
-    terminal.wait_until(search_empty)?;
-    terminal.send_str("rightwards arrow")?;
-    terminal.wait_until(|screen| {
+    press_and_wait(&mut terminal, Key::Char('/'), search_empty)?;
+    type_and_wait(&mut terminal, "rightwards arrow", |screen| {
         search_query(screen, "rightwards arrow")
             && screen.contains("U+2192")
             && screen.contains("RIGHTWARDS ARROW")
     })?;
-    terminal.send(Key::Enter)?;
-    terminal.wait_until(|screen| {
+    press_and_wait(&mut terminal, Key::Enter, |screen| {
         inspector_at(screen, "U+2192") && screen.contains("RIGHTWARDS ARROW")
     })?;
 
@@ -50,10 +49,8 @@ fn searches_for_a_name_alias_and_explains_the_match() -> termlens::Result<()> {
     let mut terminal = spawn(command())?;
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
 
-    terminal.send(Key::Char('/'))?;
-    terminal.wait_until(search_empty)?;
-    terminal.send_str("latin capital letter gha")?;
-    terminal.wait_until(|screen| {
+    press_and_wait(&mut terminal, Key::Char('/'), search_empty)?;
+    type_and_wait(&mut terminal, "latin capital letter gha", |screen| {
         search_query(screen, "latin capital letter gha")
             && screen.contains("U+01A2")
             && screen.contains("LATIN CAPITAL LETTER GHA")
@@ -62,8 +59,7 @@ fn searches_for_a_name_alias_and_explains_the_match() -> termlens::Result<()> {
             && screen.contains("LATIN CAPITAL LETTER OI")
     })?;
 
-    terminal.send(Key::Enter)?;
-    terminal.wait_until(|screen| {
+    press_and_wait(&mut terminal, Key::Enter, |screen| {
         inspector_at(screen, "U+01A2") && screen.contains("LATIN CAPITAL LETTER OI")
     })?;
 
@@ -76,8 +72,7 @@ fn reopens_search_and_corrects_a_query_with_no_results() -> termlens::Result<()>
     let mut terminal = spawn(command())?;
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
 
-    terminal.send(Key::Char('/'))?;
-    terminal.wait_until(search_empty)?;
+    press_and_wait(&mut terminal, Key::Char('/'), search_empty)?;
     terminal.send_str("rightwards arrox")?;
     terminal.snapshot_after(|screen| {
         search_query(screen, "rightwards arrox") && screen.contains("No matching characters")
@@ -114,8 +109,7 @@ fn keeps_the_search_result_selected_across_terminal_resizes() -> termlens::Resul
     let mut terminal = spawn(command())?;
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
 
-    terminal.send(Key::Char('/'))?;
-    terminal.wait_until(search_empty)?;
+    press_and_wait(&mut terminal, Key::Char('/'), search_empty)?;
     terminal.send_str("U+2192")?;
     terminal.snapshot_after(|screen| {
         search_query(screen, "U+2192") && screen.contains("RIGHTWARDS ARROW")
@@ -145,10 +139,8 @@ fn search_help_does_not_edit_the_query_or_lose_the_result() -> termlens::Result<
     let mut terminal = spawn(command())?;
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
 
-    terminal.send(Key::Char('/'))?;
-    terminal.wait_until(search_empty)?;
-    terminal.send_str("U+2192")?;
-    terminal.wait_until(|screen| {
+    press_and_wait(&mut terminal, Key::Char('/'), search_empty)?;
+    type_and_wait(&mut terminal, "U+2192", |screen| {
         search_query(screen, "U+2192")
             && screen.contains("1 result")
             && screen.contains("RIGHTWARDS ARROW")

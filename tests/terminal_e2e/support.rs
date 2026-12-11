@@ -106,6 +106,24 @@ pub fn footer_contains(screen: &Screen, texts: &[&str]) -> bool {
     texts.iter().all(|text| footer.contains(text))
 }
 
+pub fn press_and_wait(
+    terminal: &mut Terminal,
+    key: Key,
+    ready: impl FnMut(&Screen) -> bool,
+) -> termlens::Result<()> {
+    terminal.send(key)?;
+    terminal.wait_until(ready)
+}
+
+pub fn type_and_wait(
+    terminal: &mut Terminal,
+    text: &str,
+    ready: impl FnMut(&Screen) -> bool,
+) -> termlens::Result<()> {
+    terminal.send_str(text)?;
+    terminal.wait_until(ready)
+}
+
 pub fn resize_and_wait(
     terminal: &mut Terminal,
     columns: u16,
