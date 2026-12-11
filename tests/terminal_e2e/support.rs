@@ -26,6 +26,10 @@ pub fn inspector_subject(screen: &Screen, code_point: &str) -> bool {
         && screen.row_text(2).contains(code_point)
 }
 
+pub fn normalization_form(screen: &Screen, form: &str) -> bool {
+    view_is(screen, "Sequence / Normalization") && screen.contains(&format!("{form} Result"))
+}
+
 pub struct TestFiles {
     directory: TempDir,
 }
