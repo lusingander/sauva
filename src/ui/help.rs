@@ -8,7 +8,6 @@ use ratatui::{
 
 use crate::{
     app::AppState,
-    copy_dialog::CopySource,
     input::context_for_state,
     keybindings::{Command, Context, KeyLabelStyle, ResolvedKeymap, format_key},
     ui::{
@@ -185,23 +184,37 @@ fn about_document(
 
 pub fn footer(
     context: Context,
-    has_inspector_parent: bool,
-    has_filter: bool,
-    copy_source: Option<CopySource<'_>>,
+    state: &AppState,
     width: u16,
     keymap: &ResolvedKeymap,
     color_theme: &ColorTheme,
 ) -> FooterContent {
-    let mut items = short_help_items(context, has_inspector_parent)
+    let has_filter = match context {
+        Context::Bookmarks => state.bookmarks().filter().is_some(),
+        Context::BrowseBlock => state
+            .browse()
+            .is_some_and(|browse| browse.block_filter().is_some()),
+        _ => false,
+    };
+    let inspector_action = if context == Context::Inspector {
+        state.inspector_field().and_then(|field| field.action())
+    } else {
+        None
+    };
+    let copy_source = state.copy_dialog().and_then(|_| state.copy_source());
+    let mut items = short_help_items(context, state.has_inspector_parent())
         .into_iter()
-        .map(|mut item| {
+        .filter_map(|mut item| {
+            if context == Context::Inspector && item.commands == [Command::Activate] {
+                item.description = inspector_action?.label();
+            }
             if matches!(context, Context::BrowseBlock | Context::Bookmarks)
                 && has_filter
                 && item.commands == [Command::Close]
             {
                 item.description = "Clear";
             }
-            item
+            Some(item)
         })
         .filter(|item| {
             if context != Context::CopyDialog {
@@ -394,6 +407,7 @@ fn help_items(context: Context, has_inspector_parent: bool) -> Vec<HelpItem> {
             item(C::PageDown, "Move properties down one page"),
             item(C::First, "Select the first property"),
             item(C::Last, "Select the last property"),
+            item(C::Activate, "Perform the selected property's action"),
             item(C::ExplainProperty, "Explain the selected property"),
             item(C::CopyValue, "Copy the selected property value"),
             item(
@@ -611,6 +625,7 @@ fn short_help_items(context: Context, has_inspector_parent: bool) -> Vec<ShortHe
             short(&[C::PreviousGroup, C::NextGroup], "Section", 2),
             short(&[C::PageUp, C::PageDown], "Page", 3),
             short(&[C::First, C::Last], "Ends", 3),
+            short(&[C::Activate], "Activate", 2),
             short(&[C::ExplainProperty], "Explain", 2),
             short(&[C::CopyValue], "Copy", 1),
             short(&[C::OpenCopyDialog], "Copy...", 0),
@@ -899,18 +914,14 @@ mod tests {
         let theme = ColorTheme::default();
         let wide = footer_text(footer(
             Context::Inspector,
-            false,
-            false,
-            None,
+            &AppState::default(),
             140,
             &keymap,
             &theme,
         ));
         let narrow = footer_text(footer(
             Context::Inspector,
-            false,
-            false,
-            None,
+            &AppState::default(),
             60,
             &keymap,
             &theme,
@@ -925,6 +936,93 @@ mod tests {
         assert!(narrow.contains("y Copy"));
         assert!(narrow.contains("q Quit"));
         assert!(narrow.contains("F1 Help"));
+    }
+
+    #[test]
+    fn inspector_footer_offers_available_actions_with_their_configured_keys() {
+        use crate::{
+            app::{Action, CodePointMove, update},
+            inspector::{InspectorFieldId, InspectorMove},
+            unicode::CodePoint,
+        };
+
+        let mut state = AppState::with_selected(CodePoint::new(0x2fdf).unwrap());
+        let metrics = crate::ui::inspector::viewport_metrics(Rect::new(0, 0, 60, 16), &state);
+        update(
+            &mut state,
+            Action::ResizeInspectorViewport {
+                viewport_height: metrics.viewport_height,
+                document_height: metrics.document_height,
+                field_ranges: metrics.field_ranges,
+                groups: metrics.groups,
+            },
+        );
+        while state.inspector_field().unwrap().id() != InspectorFieldId::Block {
+            update(&mut state, Action::MoveInspector(InspectorMove::NextField));
+        }
+        let custom: OptionalKeybindings = toml::from_str(
+            r#"
+                [inspector]
+                activate = ['f2']
+            "#,
+        )
+        .unwrap();
+        let disabled: OptionalKeybindings = toml::from_str(
+            r#"
+                [inspector]
+                activate = []
+            "#,
+        )
+        .unwrap();
+        for (keymap, key) in [
+            (ResolvedKeymap::default(), Some("Enter")),
+            (
+                ResolvedKeymap::with_config(custom.into()).unwrap(),
+                Some("F2"),
+            ),
+            (ResolvedKeymap::with_config(disabled.into()).unwrap(), None),
+        ] {
+            for width in [60, 100, 140] {
+                let text = footer_text(footer(
+                    Context::Inspector,
+                    &state,
+                    width,
+                    &keymap,
+                    &ColorTheme::default(),
+                ));
+                assert!(Line::from(text.as_str()).width() <= usize::from(width));
+                if width == 140 {
+                    assert_eq!(text.contains("Browse block"), key.is_some());
+                }
+                if text.contains("Browse block") {
+                    assert!(text.contains(&format!("{} Browse block", key.unwrap())));
+                    assert!(text.find("Field").unwrap() < text.find("Browse block").unwrap());
+                }
+                if width == 60 {
+                    assert!(!text.contains("Browse block"));
+                    assert!(text.contains("Point"));
+                    assert!(text.contains("Field"));
+                }
+            }
+        }
+
+        update(&mut state, Action::MoveCodePoint(CodePointMove::Next));
+        assert_eq!(state.selected().value(), 0x2fe0);
+        assert_eq!(
+            state.inspector_field().unwrap().id(),
+            InspectorFieldId::Block
+        );
+        for state in [state, AppState::default()] {
+            let text = footer_text(footer(
+                Context::Inspector,
+                &state,
+                140,
+                &ResolvedKeymap::default(),
+                &ColorTheme::default(),
+            ));
+            assert!(!text.contains("Browse block"));
+            assert!(!text.contains("Enter"));
+        }
     }
 
     #[test]
@@ -1007,9 +1105,7 @@ mod tests {
         let keymap = ResolvedKeymap::with_config(config.into()).unwrap();
         let footer = footer(
             Context::Inspector,
-            false,
-            false,
-            None,
+            &AppState::default(),
             140,
             &keymap,
             &ColorTheme::default(),

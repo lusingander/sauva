@@ -6,7 +6,7 @@ use crate::{
     bookmarks::Bookmark,
     browser::{BrowseState, BrowseTarget},
     copy_dialog::CopyDialogState,
-    inspector::{InspectorField, InspectorFieldId},
+    inspector::{InspectorAction, InspectorFieldId},
     normalization::NormalizationState,
     property::PropertyState,
     search::SearchState,
@@ -196,11 +196,23 @@ fn update_property(state: &mut AppState, action: Action) {
 fn update_inspector(state: &mut AppState, action: Action) {
     match action {
         Action::OpenProperty if !state.help.is_open() => {
-            state.property =
-                InspectorField::for_code_point(state.selected, state.inspector.display_mode())
-                    .into_iter()
-                    .nth(state.inspector.selected_index())
-                    .map(|field| PropertyState::new(state.selected, field));
+            state.property = state
+                .inspector_field()
+                .map(|field| PropertyState::new(state.selected, field));
+        }
+        Action::ActivateInspectorField if !state.help.is_open() => {
+            if let Some(action) = state.inspector_field().and_then(|field| field.action()) {
+                match action {
+                    InspectorAction::BrowseBlock => {
+                        if let Some(browse) = BrowseState::in_block(state.selected) {
+                            let previous_preview = state.preview_code_point();
+                            state.browse = Some(browse);
+                            state.view = View::Browser;
+                            refresh_preview_for_change(state, previous_preview);
+                        }
+                    }
+                }
+            }
         }
         Action::MoveCodePoint(movement) => {
             let selected = match movement {
@@ -218,20 +230,16 @@ fn update_inspector(state: &mut AppState, action: Action) {
             state.inspector.toggle_display_mode(state.selected);
         }
         Action::CopyInspectorValue => {
-            state.clipboard_request =
-                InspectorField::for_code_point(state.selected, state.inspector.display_mode())
-                    .into_iter()
-                    .nth(state.inspector.selected_index())
-                    .map(|field| ClipboardRequest {
-                        label: field.label(),
-                        success_message: if field.id() == InspectorFieldId::Character {
-                            format!("Copied Character: {}", state.selected)
-                        } else {
-                            format!("Copied {}", field.label())
-                        },
-                        value: field.copy_value().map(str::to_owned),
-                        from_copy_dialog: false,
-                    });
+            state.clipboard_request = state.inspector_field().map(|field| ClipboardRequest {
+                label: field.label(),
+                success_message: if field.id() == InspectorFieldId::Character {
+                    format!("Copied Character: {}", state.selected)
+                } else {
+                    format!("Copied {}", field.label())
+                },
+                value: field.copy_value().map(str::to_owned),
+                from_copy_dialog: false,
+            });
         }
         Action::OpenBrowser(level) => {
             let previous_preview = state.preview_code_point();

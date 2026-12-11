@@ -30,6 +30,7 @@ Context: `inspector`.
 | `page_down` | <kbd>Ctrl-D</kbd> | Move properties down one page |
 | `first` | <kbd>g</kbd> | Select the first property |
 | `last` | <kbd>G</kbd> | Select the last property |
+| `activate` | <kbd>Enter</kbd> | Perform the selected property's action |
 | `explain_property` | <kbd>e</kbd> | Explain the selected property |
 | `copy_value` | <kbd>y</kbd> | Copy the selected property value |
 | `open_copy_dialog` | <kbd>Y</kbd> | Choose a representation of the current code point |

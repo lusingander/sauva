@@ -453,6 +453,7 @@ keybinding_context!(InspectorKeybindings, Context::Inspector, {
     page_down => (Command::PageDown, ["ctrl-d"]),
     first => (Command::First, ["g"]),
     last => (Command::Last, ["G"]),
+    activate => (Command::Activate, ["enter"]),
     copy_value => (Command::CopyValue, ["y"]),
     open_copy_dialog => (Command::OpenCopyDialog, ["Y"]),
     explain_property => (Command::ExplainProperty, ["e"]),
@@ -1367,24 +1368,24 @@ mod tests {
         assert_eq!(keymap.resolve(Context::Inspector, plain('l')), None);
     }
 
-    #[test]
-    fn inspector_back_binding_can_be_configured() {
-        let keymap = configured(
+    #[rstest]
+    #[case(Command::Back, KeyCode::Backspace)]
+    #[case(Command::Activate, KeyCode::Enter)]
+    fn inspector_actions_can_be_configured(#[case] command: Command, #[case] default_key: KeyCode) {
+        let keymap = configured(&format!(
             r#"
                 [inspector]
-                back = ["x"]
+                {} = ["x"]
             "#,
-        )
+            command.config_name(),
+        ))
         .unwrap();
 
         assert_eq!(
             keymap.resolve(Context::Inspector, plain('x')),
-            Some(Command::Back)
+            Some(command)
         );
-        assert_eq!(
-            keymap.resolve(Context::Inspector, named(KeyCode::Backspace)),
-            None
-        );
+        assert_eq!(keymap.resolve(Context::Inspector, named(default_key)), None);
     }
 
     #[rstest]

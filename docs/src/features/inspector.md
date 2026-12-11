@@ -45,6 +45,10 @@ Some useful distinctions:
 
 The glyph panel renders the selected code point and shows the font used, when space is available. See [Glyph Preview](../configurations/glyph-preview.md) for font settings and special cases.
 
+## Property Actions
+
+The **Block** action opens [code points in the block](./browse.md#blocks).
+
 ## Property Explanations
 
 Property explanations cover a property's meaning, possible values or format, notes, and a specification reference. Explanations are bundled with Sauva and can be read offline, including for unavailable values shown in **All** mode.
@@ -75,6 +79,7 @@ Surrogates are not Unicode scalar values, so UTF-8 / UTF-16 encodings and charac
 | --- | --- |
 | <kbd>Left</kbd> / <kbd>Right</kbd> | Inspect the previous / next code point |
 | <kbd>Up</kbd> / <kbd>Down</kbd> | Select a property |
+| <kbd>Enter</kbd> | Perform the selected property's action |
 | <kbd>e</kbd> | Open the selected property's explanation |
 | <kbd>y</kbd> | Copy the selected property value |
 | <kbd>Y</kbd> | Open the copy dialog for the current code point |

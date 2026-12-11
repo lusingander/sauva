@@ -83,6 +83,13 @@ impl BrowseState {
         }
     }
 
+    pub fn in_block(cursor: CodePoint) -> Option<Self> {
+        UnicodeDatabase::block_containing(cursor)?;
+        let mut state = Self::at(BrowseLevel::Block, cursor);
+        state.advance();
+        Some(state)
+    }
+
     pub const fn level(&self) -> BrowseLevel {
         self.level
     }
@@ -700,7 +707,8 @@ mod tests {
     }
 
     #[test]
-    fn block_list_selects_the_next_named_block_from_a_gap() {
+    fn only_the_block_list_selects_the_next_named_block_from_a_gap() {
+        assert!(BrowseState::in_block(valid_code_point(0x2fe0)).is_none());
         let mut state = browse_state_at(BrowseLevel::Block, 0x2fe0);
         state.resize_list_viewports(10);
 
@@ -1006,11 +1014,18 @@ mod tests {
         }
     }
 
-    #[test]
-    fn block_table_limits_movement_to_a_short_block_and_returns_to_its_list() {
-        let mut state = browse_state_at(BrowseLevel::Block, 0x2ff5);
+    #[rstest::rstest]
+    #[case(false)]
+    #[case(true)]
+    fn block_table_limits_movement_to_a_short_block_and_returns_to_its_list(#[case] direct: bool) {
+        let mut state = if direct {
+            BrowseState::in_block(valid_code_point(0x2ff5)).unwrap()
+        } else {
+            let mut state = browse_state_at(BrowseLevel::Block, 0x2ff5);
+            assert_eq!(state.advance(), BrowseTarget::Browser);
+            state
+        };
         state.resize_list_viewports(10);
-        assert_eq!(state.advance(), BrowseTarget::Browser);
         assert!(state.is_block_table());
         assert_eq!(state.table_page().unwrap().0.value(), 0x2ff0);
         assert_eq!(state.visible_table_rows(), Some(0..1));

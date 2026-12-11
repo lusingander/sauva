@@ -176,21 +176,7 @@ fn render_footer(
     } else {
         context_for_state(state)
     };
-    let content = help::footer(
-        context,
-        state.has_inspector_parent(),
-        match context {
-            Context::Bookmarks => state.bookmarks().filter().is_some(),
-            Context::BrowseBlock => state
-                .browse()
-                .is_some_and(|browse| browse.block_filter().is_some()),
-            _ => false,
-        },
-        state.copy_dialog().and_then(|_| state.copy_source()),
-        area.width,
-        keymap,
-        color_theme,
-    );
+    let content = help::footer(context, state, area.width, keymap, color_theme);
     frame.render_widget(Paragraph::new(content.left), area);
     frame.render_widget(
         Paragraph::new(content.right).alignment(Alignment::Right),
