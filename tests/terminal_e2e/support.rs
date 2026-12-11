@@ -26,6 +26,10 @@ pub fn inspector_subject(screen: &Screen, code_point: &str) -> bool {
         && screen.row_text(2).contains(code_point)
 }
 
+pub fn inspector_property(screen: &Screen, code_point: &str, property: &str) -> bool {
+    inspector_subject(screen, code_point) && selected_property(screen, property)
+}
+
 pub fn normalization_form(screen: &Screen, form: &str) -> bool {
     view_is(screen, "Sequence / Normalization") && screen.contains(&format!("{form} Result"))
 }

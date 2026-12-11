@@ -1,16 +1,12 @@
 use termlens::{Key, Screen};
 
 use crate::support::{
-    TestFiles, command, footer_contains, help_for, inspector_subject, press_and_wait, quit,
-    resize_and_wait, selected_mapping_point, selected_property, spawn,
+    TestFiles, command, footer_contains, help_for, inspector_property, inspector_subject,
+    press_and_wait, quit, resize_and_wait, selected_mapping_point, selected_property, spawn,
 };
 
 fn mapping_selected(screen: &Screen, position: usize, code_point: &str) -> bool {
     screen.contains("┌ Decomposition ") && selected_mapping_point(screen, position, code_point)
-}
-
-fn inspector_property(screen: &Screen, code_point: &str, property: &str) -> bool {
-    inspector_subject(screen, code_point) && selected_property(screen, property)
 }
 
 #[test]
