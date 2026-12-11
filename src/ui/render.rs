@@ -683,6 +683,55 @@ mod tests {
         insta::assert_snapshot!(render_to_text(&state, 100, 30));
     }
 
+    #[rstest::rstest]
+    fn inspector_dialogs_keep_the_background_selection_inactive(
+        #[values(false, true)] mapping: bool,
+    ) {
+        let theme = test_color_theme();
+        let mut state = fixtures::mapping_dialog(
+            CodePoint::from('ß'),
+            crate::inspector::InspectorFieldId::UppercaseMapping,
+        );
+        update(&mut state, Action::CloseMappingDialog);
+        let before = render_to_buffer(&state, 100, 30, &theme);
+        let selected_rows = (1..29)
+            .filter(|&y| before[(1, y)].bg == theme.selection.bg)
+            .collect::<Vec<_>>();
+        assert_eq!(selected_rows.len(), 3);
+
+        update(
+            &mut state,
+            if mapping {
+                Action::ActivateInspectorField
+            } else {
+                Action::OpenCopyDialog
+            },
+        );
+        let background = render_to_buffer(&state, 100, 30, &theme);
+        for y in selected_rows {
+            assert_eq!(background[(1, y)].fg, theme.inactive_selection.fg);
+            assert_eq!(background[(1, y)].bg, theme.inactive_selection.bg);
+        }
+        if mapping {
+            assert!(
+                background
+                    .content
+                    .iter()
+                    .any(|cell| cell.bg == theme.selection.bg)
+            );
+        }
+
+        update(
+            &mut state,
+            if mapping {
+                Action::CloseMappingDialog
+            } else {
+                Action::CloseCopyDialog
+            },
+        );
+        assert_eq!(render_to_buffer(&state, 100, 30, &theme), before);
+    }
+
     #[test]
     fn mapping_dialog_combining_minimum() {
         let mut state = fixtures::mapping_dialog(
