@@ -13,6 +13,19 @@ pub fn spawn(command: TerminalBuilder) -> termlens::Result<Terminal> {
         .spawn(env!("CARGO_BIN_EXE_sauva"))
 }
 
+pub fn view_is(screen: &Screen, location: &str) -> bool {
+    screen.row_text(0).trim() == format!("sauva / {location}")
+}
+
+pub fn help_for(screen: &Screen, context: &str) -> bool {
+    view_is(screen, "Help") && screen.contains(&format!("Keybindings · {context}"))
+}
+
+pub fn inspector_subject(screen: &Screen, code_point: &str) -> bool {
+    screen.row_text(0).trim_end().ends_with(" / Inspector")
+        && screen.row_text(2).contains(code_point)
+}
+
 pub struct TestFiles {
     directory: TempDir,
 }
