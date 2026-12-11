@@ -1,3 +1,6 @@
+use std::{fs, io, path::PathBuf};
+
+use tempfile::{TempDir, tempdir};
 use termlens::{Color, Key, Screen, Terminal, TerminalBuilder};
 
 pub fn command() -> TerminalBuilder {
@@ -8,6 +11,37 @@ pub fn spawn(command: TerminalBuilder) -> termlens::Result<Terminal> {
     command
         .args(["--graphics", "off"])
         .spawn(env!("CARGO_BIN_EXE_sauva"))
+}
+
+pub struct TestFiles {
+    directory: TempDir,
+}
+
+impl TestFiles {
+    pub fn new(config: &str) -> io::Result<Self> {
+        let directory = tempdir()?;
+        fs::write(directory.path().join("config.toml"), config)?;
+        Ok(Self { directory })
+    }
+
+    pub fn command(&self) -> TerminalBuilder {
+        command().env(
+            "SAUVA_CONFIG_FILE",
+            self.directory.path().join("config.toml"),
+        )
+    }
+
+    pub fn command_with_data(&self) -> TerminalBuilder {
+        self.command().env("XDG_DATA_HOME", self.directory.path())
+    }
+
+    pub fn write_bookmarks(&self, contents: &str) -> io::Result<PathBuf> {
+        let data = self.directory.path().join("sauva");
+        fs::create_dir_all(&data)?;
+        let path = data.join("bookmarks.toml");
+        fs::write(&path, contents)?;
+        Ok(path)
+    }
 }
 
 pub fn selected_property(screen: &Screen, label: &str) -> bool {

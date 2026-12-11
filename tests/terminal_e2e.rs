@@ -1,15 +1,14 @@
 use std::fs;
 
 use rstest::rstest;
-use tempfile::tempdir;
 use termlens::{Color, Key, Terminal};
 
 #[path = "terminal_e2e/support.rs"]
 mod support;
 
 use crate::support::{
-    command, footer_contains, quit, resize_and_wait, selected_list_item, selected_mapping_point,
-    selected_property, selected_sequence_point, spawn,
+    TestFiles, command, footer_contains, quit, resize_and_wait, selected_list_item,
+    selected_mapping_point, selected_property, selected_sequence_point, spawn,
 };
 
 #[test]
@@ -93,10 +92,7 @@ fn chooses_a_mapping_component_after_help_resizing_and_cancellation() -> termlen
 
 #[test]
 fn follows_long_mappings_with_custom_dialog_bindings() -> termlens::Result<()> {
-    let directory = tempdir()?;
-    let config = directory.path().join("config.toml");
-    fs::write(
-        &config,
+    let files = TestFiles::new(
         r#"
             [keybindings.inspector]
             activate = ['f2']
@@ -107,7 +103,7 @@ fn follows_long_mappings_with_custom_dialog_bindings() -> termlens::Result<()> {
             close = ['f4']
         "#,
     )?;
-    let mut terminal = spawn(command().env("SAUVA_CONFIG_FILE", &config).args(["U+FDFA"]))?;
+    let mut terminal = spawn(files.command().args(["U+FDFA"]))?;
     terminal.wait_until(|screen| screen.row_text(2).contains("U+FDFA"))?;
     terminal.send(Key::Char('G'))?;
     terminal.wait_until(|screen| selected_property(screen, "Unicode Version"))?;
@@ -217,10 +213,7 @@ fn property_page_opens_new_and_unavailable_fields_with_custom_bindings(
     #[case] label: &str,
     #[case] value: &str,
 ) -> termlens::Result<()> {
-    let directory = tempdir()?;
-    let config = directory.path().join("config.toml");
-    fs::write(
-        &config,
+    let files = TestFiles::new(
         r#"
             [keybindings.inspector]
             explain_property = ['x']
@@ -230,11 +223,7 @@ fn property_page_opens_new_and_unavailable_fields_with_custom_bindings(
             move_down = ['n']
         "#,
     )?;
-    let mut terminal = spawn(
-        command()
-            .env("SAUVA_CONFIG_FILE", &config)
-            .args([code_point]),
-    )?;
+    let mut terminal = spawn(files.command().args([code_point]))?;
     terminal.wait_until(|screen| screen.row_text(2).contains(code_point))?;
     terminal.send(Key::Char('a'))?;
     for _ in 0..index {
@@ -265,33 +254,20 @@ fn property_page_opens_new_and_unavailable_fields_with_custom_bindings(
 #[test]
 fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector()
 -> termlens::Result<()> {
-    let directory = tempdir()?;
-    let path = directory.path().join("config.toml");
-    fs::write(
-        &path,
+    let files = TestFiles::new(
         r#"
             [ui]
             bookmark_date_format = '%d/%m/%Y %H:%M:%S %Z'
         "#,
     )?;
-    let data = directory.path().join("sauva");
-    fs::create_dir(&data)?;
-    fs::write(
-        data.join("bookmarks.toml"),
+    let bookmarks = files.write_bookmarks(
         r#"
             [[bookmarks]]
             code_point = 'U+2192'
             added_at = '2020-01-02T03:04:05Z'
         "#,
     )?;
-    let launch = || {
-        spawn(
-            command()
-                .env("SAUVA_CONFIG_FILE", &path)
-                .env("XDG_DATA_HOME", directory.path())
-                .env("TZ", "Asia/Tokyo"),
-        )
-    };
+    let launch = || spawn(files.command_with_data().env("TZ", "Asia/Tokyo"));
     let mut terminal = launch()?;
     terminal.wait_until(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
     terminal.send(Key::Char('m'))?;
@@ -379,26 +355,19 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
         screen.contains("Identity") && !screen.row_text(2).contains("Bookmarked")
     })?;
     quit(&mut restored)?;
-    let file: toml::Value =
-        toml::from_str(&fs::read_to_string(data.join("bookmarks.toml"))?).unwrap();
+    let file: toml::Value = toml::from_str(&fs::read_to_string(&bookmarks)?).unwrap();
     assert!(file["bookmarks"].as_array().unwrap().is_empty());
     Ok(())
 }
 
 #[test]
 fn bookmark_filter_connects_editing_inspection_sorting_and_removal() -> termlens::Result<()> {
-    let directory = tempdir()?;
-    let config = directory.path().join("config.toml");
-    fs::write(
-        &config,
+    let files = TestFiles::new(
         r#"
             [ui.input_cursor]
             text = '|'
         "#,
     )?;
-    let data = directory.path().join("sauva");
-    fs::create_dir(&data)?;
-    let path = data.join("bookmarks.toml");
     let original = r#"
         [[bookmarks]]
         code_point = 'U+0041'
@@ -410,12 +379,8 @@ fn bookmark_filter_connects_editing_inspection_sorting_and_removal() -> termlens
         code_point = 'U+2192'
         added_at = '2022-01-01T00:00:00Z'
     "#;
-    fs::write(&path, original)?;
-    let mut terminal = spawn(
-        command()
-            .env("SAUVA_CONFIG_FILE", &config)
-            .env("XDG_DATA_HOME", directory.path()),
-    )?;
+    let path = files.write_bookmarks(original)?;
+    let mut terminal = spawn(files.command_with_data())?;
     terminal.wait_until(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
     terminal.send(Key::Char('M'))?;
     terminal.wait_until(|screen| {
@@ -526,10 +491,7 @@ fn bookmark_filter_connects_editing_inspection_sorting_and_removal() -> termlens
 #[test]
 fn bookmark_custom_bindings_drive_sorting_and_filtering_without_writing_the_file()
 -> termlens::Result<()> {
-    let directory = tempdir()?;
-    let config = directory.path().join("config.toml");
-    fs::write(
-        &config,
+    let files = TestFiles::new(
         r#"
             [ui.input_cursor]
             text = '|'
@@ -542,9 +504,6 @@ fn bookmark_custom_bindings_drive_sorting_and_filtering_without_writing_the_file
             close = ['f4']
         "#,
     )?;
-    let data = directory.path().join("sauva");
-    fs::create_dir(&data)?;
-    let path = data.join("bookmarks.toml");
     let source = r#"
         [[bookmarks]]
         code_point = 'U+0042'
@@ -558,12 +517,8 @@ fn bookmark_custom_bindings_drive_sorting_and_filtering_without_writing_the_file
         code_point = 'U+0041'
         added_at = '2020-01-01T00:00:00Z'
     "#;
-    fs::write(&path, source)?;
-    let mut terminal = spawn(
-        command()
-            .env("SAUVA_CONFIG_FILE", &config)
-            .env("XDG_DATA_HOME", directory.path()),
-    )?;
+    let path = files.write_bookmarks(source)?;
+    let mut terminal = spawn(files.command_with_data())?;
     terminal.wait_until(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
     terminal.send(Key::Char('M'))?;
     terminal.wait_until(|screen| {
@@ -650,19 +605,10 @@ fn bookmark_custom_bindings_drive_sorting_and_filtering_without_writing_the_file
 #[test]
 fn invalid_bookmark_files_report_save_failure_without_changing_registration() -> termlens::Result<()>
 {
-    let directory = tempdir()?;
-    let config = directory.path().join("config.toml");
-    fs::write(&config, "")?;
-    let data = directory.path().join("sauva");
-    fs::create_dir(&data)?;
-    let bookmarks = data.join("bookmarks.toml");
+    let files = TestFiles::new("")?;
     let invalid = "invalid bookmark file";
-    fs::write(&bookmarks, invalid)?;
-    let mut terminal = spawn(
-        command()
-            .env("SAUVA_CONFIG_FILE", &config)
-            .env("XDG_DATA_HOME", directory.path()),
-    )?;
+    let bookmarks = files.write_bookmarks(invalid)?;
+    let mut terminal = spawn(files.command_with_data())?;
     terminal.wait_until(|screen| footer_contains(screen, &["Failed to read bookmarks"]))?;
     terminal.send(Key::Char('m'))?;
     let screen =
@@ -676,10 +622,7 @@ fn invalid_bookmark_files_report_save_failure_without_changing_registration() ->
 
 #[test]
 fn custom_keybindings_appear_in_help_and_drive_the_app() -> termlens::Result<()> {
-    let directory = tempdir()?;
-    let path = directory.path().join("config.toml");
-    fs::write(
-        &path,
+    let files = TestFiles::new(
         r#"
             [keybindings.global]
             help = ["f2"]
@@ -689,7 +632,7 @@ fn custom_keybindings_appear_in_help_and_drive_the_app() -> termlens::Result<()>
             toggle_properties = ["t"]
         "#,
     )?;
-    let mut terminal = spawn(command().env("SAUVA_CONFIG_FILE", &path))?;
+    let mut terminal = spawn(files.command())?;
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
     terminal.send(Key::Char('t'))?;
     terminal.wait_until(|screen| screen.row_text(2).contains("All"))?;
@@ -769,16 +712,8 @@ fn inspector_follows_the_selected_property_across_code_point_changes() -> termle
 #[test]
 fn inspector_property_modes_show_optional_fields_and_preserve_the_selected_property()
 -> termlens::Result<()> {
-    let directory = tempdir()?;
-    let config = directory.path().join("config.toml");
-    fs::write(&config, "")?;
-    let mut terminal = spawn(
-        command()
-            .size(100, 60)
-            .env("SAUVA_CONFIG_FILE", &config)
-            .env("XDG_DATA_HOME", directory.path())
-            .args(["U+00C5"]),
-    )?;
+    let files = TestFiles::new("")?;
+    let mut terminal = spawn(files.command_with_data().size(100, 60).args(["U+00C5"]))?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("U+00C5") && screen.row_text(2).contains("Relevant")
     })?;
@@ -925,10 +860,7 @@ fn sequence_copy_dialog_preserves_source_and_candidate_across_help_and_resize()
 
 #[test]
 fn normalized_copy_dialog_uses_result_text_and_custom_bindings() -> termlens::Result<()> {
-    let directory = tempdir()?;
-    let path = directory.path().join("config.toml");
-    fs::write(
-        &path,
+    let files = TestFiles::new(
         r#"
             [keybindings.normalization_result]
             open_copy_dialog = ["C"]
@@ -940,12 +872,7 @@ fn normalized_copy_dialog_uses_result_text_and_custom_bindings() -> termlens::Re
             close = ["x"]
         "#,
     )?;
-    let mut terminal = spawn(
-        command()
-            .size(60, 16)
-            .env("SAUVA_CONFIG_FILE", &path)
-            .args(["A\u{0301}ﬃ"]),
-    )?;
+    let mut terminal = spawn(files.command().size(60, 16).args(["A\u{0301}ﬃ"]))?;
     terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+0041"))?;
     terminal.send(Key::Char('n'))?;
     terminal.send(Key::Down)?;
@@ -1257,10 +1184,7 @@ fn normalization_fits_the_minimum_terminal_and_opens_single_point_results() -> t
 
 #[test]
 fn normalization_respects_custom_keys_colors_and_contextual_help() -> termlens::Result<()> {
-    let directory = tempdir()?;
-    let path = directory.path().join("config.toml");
-    fs::write(
-        &path,
+    let files = TestFiles::new(
         r#"
         [color.difference]
         fg = "white"
@@ -1276,11 +1200,7 @@ fn normalization_respects_custom_keys_colors_and_contextual_help() -> termlens::
         back = ["b"]
     "#,
     )?;
-    let mut terminal = spawn(
-        command()
-            .env("SAUVA_CONFIG_FILE", &path)
-            .args(["A\u{0301} ①"]),
-    )?;
+    let mut terminal = spawn(files.command().args(["A\u{0301} ①"]))?;
     terminal.wait_until(|screen| screen.contains("4 code points"))?;
     terminal.send(Key::Char('a'))?;
     let screen = terminal.snapshot_after(|screen| screen.contains("NFC Result"))?;
@@ -1645,10 +1565,7 @@ fn filters_blocks_and_returns_through_help_resizes_and_code_points() -> termlens
 #[test]
 fn block_filter_uses_custom_bindings_and_input_cursor_without_changing_search()
 -> termlens::Result<()> {
-    let directory = tempdir()?;
-    let path = directory.path().join("config.toml");
-    fs::write(
-        &path,
+    let files = TestFiles::new(
         r#"
         [ui.input_cursor]
         text = '|'
@@ -1662,7 +1579,7 @@ fn block_filter_uses_custom_bindings_and_input_cursor_without_changing_search()
         close = ['f4']
     "#,
     )?;
-    let mut terminal = spawn(command().env("SAUVA_CONFIG_FILE", &path))?;
+    let mut terminal = spawn(files.command())?;
     terminal.wait_until(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
     terminal.send(Key::Char('b'))?;
     terminal.wait_until(|screen| footer_contains(screen, &["f Filter", "F5 Close"]))?;
@@ -1748,20 +1665,15 @@ fn block_browsing_returns_through_its_list_and_inspects_the_selected_code_point(
     #[case] from_property: bool,
     #[case] custom_key: bool,
 ) -> termlens::Result<()> {
-    let directory = tempdir()?;
-    let path = directory.path().join("config.toml");
-    fs::write(
-        &path,
-        if custom_key {
-            r#"
+    let files = TestFiles::new(if custom_key {
+        r#"
                 [keybindings.inspector]
                 activate = ['f2']
             "#
-        } else {
-            ""
-        },
-    )?;
-    let mut terminal = spawn(command().env("SAUVA_CONFIG_FILE", &path))?;
+    } else {
+        ""
+    })?;
+    let mut terminal = spawn(files.command())?;
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
 
     if from_property {
