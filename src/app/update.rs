@@ -603,8 +603,9 @@ fn follow_mapping(state: &mut AppState, code_point: CodePoint) {
         state
             .inspector_history
             .push((state.selected, state.inspector.clone()));
-        select_code_point(state, code_point);
+        state.selected = code_point;
         state.inspector.move_selection(InspectorMove::First);
+        state.glyph_preview.selection_changed();
     }
 }
 
