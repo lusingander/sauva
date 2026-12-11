@@ -8,13 +8,13 @@ use termlens::{Color, Key, Terminal};
 mod support;
 
 use crate::support::{
-    footer_contains, quit, resize_and_wait, selected_list_item, selected_mapping_point,
+    command, footer_contains, quit, resize_and_wait, selected_list_item, selected_mapping_point,
     selected_property, selected_sequence_point, spawn,
 };
 
 #[test]
 fn follows_a_single_case_mapping_and_returns_to_the_source_inspector() -> termlens::Result<()> {
-    let mut terminal = termlens::bin!("sauva", size(100, 30), args(["é", "--graphics", "off"]))?;
+    let mut terminal = spawn(command().args(["é"]))?;
     terminal.wait_until(|screen| screen.row_text(2).contains("U+00E9"))?;
     terminal.send(Key::Char(']'))?;
     terminal.wait_until(|screen| selected_property(screen, "General Category"))?;
@@ -36,7 +36,7 @@ fn follows_a_single_case_mapping_and_returns_to_the_source_inspector() -> termle
 
 #[test]
 fn chooses_a_mapping_component_after_help_resizing_and_cancellation() -> termlens::Result<()> {
-    let mut terminal = termlens::bin!("sauva", size(100, 30), args(["é", "--graphics", "off"]))?;
+    let mut terminal = spawn(command().args(["é"]))?;
     terminal.wait_until(|screen| screen.row_text(2).contains("U+00E9"))?;
     terminal.send(Key::Char('G'))?;
     terminal.wait_until(|screen| selected_property(screen, "Unicode Version"))?;
@@ -107,12 +107,7 @@ fn follows_long_mappings_with_custom_dialog_bindings() -> termlens::Result<()> {
             close = ['f4']
         "#,
     )?;
-    let mut terminal = termlens::bin!(
-        "sauva",
-        size(100, 30),
-        env("SAUVA_CONFIG_FILE", &config),
-        args(["U+FDFA", "--graphics", "off"])
-    )?;
+    let mut terminal = spawn(command().env("SAUVA_CONFIG_FILE", &config).args(["U+FDFA"]))?;
     terminal.wait_until(|screen| screen.row_text(2).contains("U+FDFA"))?;
     terminal.send(Key::Char('G'))?;
     terminal.wait_until(|screen| selected_property(screen, "Unicode Version"))?;
@@ -160,7 +155,7 @@ fn follows_long_mappings_with_custom_dialog_bindings() -> termlens::Result<()> {
 #[test]
 fn property_page_keeps_reading_position_and_restores_the_source_inspector() -> termlens::Result<()>
 {
-    let mut terminal = termlens::bin!("sauva", size(100, 30), args(["éß", "--graphics", "off"]))?;
+    let mut terminal = spawn(command().args(["éß"]))?;
     terminal.wait_until(|screen| screen.row_text(0).contains("Sequence"))?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| screen.row_text(0).contains("Inspector"))?;
@@ -235,11 +230,10 @@ fn property_page_opens_new_and_unavailable_fields_with_custom_bindings(
             move_down = ['n']
         "#,
     )?;
-    let mut terminal = termlens::bin!(
-        "sauva",
-        size(100, 30),
-        env("SAUVA_CONFIG_FILE", &config),
-        args([code_point, "--graphics", "off"])
+    let mut terminal = spawn(
+        command()
+            .env("SAUVA_CONFIG_FILE", &config)
+            .args([code_point]),
     )?;
     terminal.wait_until(|screen| screen.row_text(2).contains(code_point))?;
     terminal.send(Key::Char('a'))?;
@@ -291,13 +285,11 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
         "#,
     )?;
     let launch = || {
-        termlens::bin!(
-            "sauva",
-            size(100, 30),
-            env("SAUVA_CONFIG_FILE", &path),
-            env("XDG_DATA_HOME", directory.path()),
-            env("TZ", "Asia/Tokyo"),
-            args(["--graphics", "off"])
+        spawn(
+            command()
+                .env("SAUVA_CONFIG_FILE", &path)
+                .env("XDG_DATA_HOME", directory.path())
+                .env("TZ", "Asia/Tokyo"),
         )
     };
     let mut terminal = launch()?;
@@ -419,12 +411,10 @@ fn bookmark_filter_connects_editing_inspection_sorting_and_removal() -> termlens
         added_at = '2022-01-01T00:00:00Z'
     "#;
     fs::write(&path, original)?;
-    let mut terminal = termlens::bin!(
-        "sauva",
-        size(100, 30),
-        env("SAUVA_CONFIG_FILE", &config),
-        env("XDG_DATA_HOME", directory.path()),
-        args(["--graphics", "off"])
+    let mut terminal = spawn(
+        command()
+            .env("SAUVA_CONFIG_FILE", &config)
+            .env("XDG_DATA_HOME", directory.path()),
     )?;
     terminal.wait_until(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
     terminal.send(Key::Char('M'))?;
@@ -569,12 +559,10 @@ fn bookmark_custom_bindings_drive_sorting_and_filtering_without_writing_the_file
         added_at = '2020-01-01T00:00:00Z'
     "#;
     fs::write(&path, source)?;
-    let mut terminal = termlens::bin!(
-        "sauva",
-        size(100, 30),
-        env("SAUVA_CONFIG_FILE", &config),
-        env("XDG_DATA_HOME", directory.path()),
-        args(["--graphics", "off"])
+    let mut terminal = spawn(
+        command()
+            .env("SAUVA_CONFIG_FILE", &config)
+            .env("XDG_DATA_HOME", directory.path()),
     )?;
     terminal.wait_until(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
     terminal.send(Key::Char('M'))?;
@@ -670,12 +658,10 @@ fn invalid_bookmark_files_report_save_failure_without_changing_registration() ->
     let bookmarks = data.join("bookmarks.toml");
     let invalid = "invalid bookmark file";
     fs::write(&bookmarks, invalid)?;
-    let mut terminal = termlens::bin!(
-        "sauva",
-        size(100, 30),
-        env("SAUVA_CONFIG_FILE", &config),
-        env("XDG_DATA_HOME", directory.path()),
-        args(["--graphics", "off"])
+    let mut terminal = spawn(
+        command()
+            .env("SAUVA_CONFIG_FILE", &config)
+            .env("XDG_DATA_HOME", directory.path()),
     )?;
     terminal.wait_until(|screen| footer_contains(screen, &["Failed to read bookmarks"]))?;
     terminal.send(Key::Char('m'))?;
@@ -703,12 +689,7 @@ fn custom_keybindings_appear_in_help_and_drive_the_app() -> termlens::Result<()>
             toggle_properties = ["t"]
         "#,
     )?;
-    let mut terminal = termlens::bin!(
-        "sauva",
-        size(100, 30),
-        env("SAUVA_CONFIG_FILE", &path),
-        args(["--graphics", "off"])
-    )?;
+    let mut terminal = spawn(command().env("SAUVA_CONFIG_FILE", &path))?;
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
     terminal.send(Key::Char('t'))?;
     terminal.wait_until(|screen| screen.row_text(2).contains("All"))?;
@@ -752,7 +733,7 @@ fn custom_keybindings_appear_in_help_and_drive_the_app() -> termlens::Result<()>
 
 #[test]
 fn starts_and_restores_the_terminal_on_quit() -> termlens::Result<()> {
-    let mut terminal = spawn("off")?;
+    let mut terminal = spawn(command())?;
     let screen = terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
 
     assert!(screen.alternate_screen(), "{screen}");
@@ -766,11 +747,7 @@ fn starts_and_restores_the_terminal_on_quit() -> termlens::Result<()> {
 
 #[test]
 fn inspector_follows_the_selected_property_across_code_point_changes() -> termlens::Result<()> {
-    let mut terminal = termlens::bin!(
-        "sauva",
-        size(100, 30),
-        args(["U+0030", "--graphics", "off"])
-    )?;
+    let mut terminal = spawn(command().args(["U+0030"]))?;
     terminal.wait_until(|screen| screen.row_text(2).contains("U+0030"))?;
     terminal.send(Key::Char(']'))?;
     terminal.send(Key::Char(']'))?;
@@ -795,12 +772,12 @@ fn inspector_property_modes_show_optional_fields_and_preserve_the_selected_prope
     let directory = tempdir()?;
     let config = directory.path().join("config.toml");
     fs::write(&config, "")?;
-    let mut terminal = termlens::bin!(
-        "sauva",
-        size(100, 60),
-        env("SAUVA_CONFIG_FILE", &config),
-        env("XDG_DATA_HOME", directory.path()),
-        args(["U+00C5", "--graphics", "off"])
+    let mut terminal = spawn(
+        command()
+            .size(100, 60)
+            .env("SAUVA_CONFIG_FILE", &config)
+            .env("XDG_DATA_HOME", directory.path())
+            .args(["U+00C5"]),
     )?;
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("U+00C5") && screen.row_text(2).contains("Relevant")
@@ -833,8 +810,7 @@ fn inspector_property_modes_show_optional_fields_and_preserve_the_selected_prope
 #[test]
 fn inspector_group_keys_show_section_headings_and_select_their_first_properties()
 -> termlens::Result<()> {
-    let mut terminal =
-        termlens::bin!("sauva", size(60, 16), args(["U+D800", "--graphics", "off"]))?;
+    let mut terminal = spawn(command().size(60, 16).args(["U+D800"]))?;
     terminal.wait_until(|screen| {
         screen.row_text(3).trim_start().starts_with("Identity")
             && screen.row_text(2).contains("Relevant")
@@ -875,11 +851,7 @@ fn inspector_group_keys_show_section_headings_and_select_their_first_properties(
 #[test]
 fn sequence_group_keys_skip_cluster_members_and_preserve_selection_across_inspection()
 -> termlens::Result<()> {
-    let mut terminal = termlens::bin!(
-        "sauva",
-        size(100, 30),
-        args(["A\u{0301}👩‍💻B", "--graphics", "off"])
-    )?;
+    let mut terminal = spawn(command().args(["A\u{0301}👩‍💻B"]))?;
     terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+0041"))?;
     terminal.send(Key::Char('j'))?;
     terminal.wait_until(|screen| selected_sequence_point(screen, 2, "U+0301"))?;
@@ -910,11 +882,7 @@ fn sequence_group_keys_skip_cluster_members_and_preserve_selection_across_inspec
 #[test]
 fn sequence_copy_dialog_preserves_source_and_candidate_across_help_and_resize()
 -> termlens::Result<()> {
-    let mut terminal = termlens::bin!(
-        "sauva",
-        size(100, 30),
-        args(["A\u{0301}👩‍💻B", "--graphics", "off"])
-    )?;
+    let mut terminal = spawn(command().args(["A\u{0301}👩‍💻B"]))?;
     terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+0041"))?;
     terminal.send(Key::Down)?;
     terminal.wait_until(|screen| selected_sequence_point(screen, 2, "U+0301"))?;
@@ -972,11 +940,11 @@ fn normalized_copy_dialog_uses_result_text_and_custom_bindings() -> termlens::Re
             close = ["x"]
         "#,
     )?;
-    let mut terminal = termlens::bin!(
-        "sauva",
-        size(60, 16),
-        env("SAUVA_CONFIG_FILE", &path),
-        args(["A\u{0301}ﬃ", "--graphics", "off"])
+    let mut terminal = spawn(
+        command()
+            .size(60, 16)
+            .env("SAUVA_CONFIG_FILE", &path)
+            .args(["A\u{0301}ﬃ"]),
     )?;
     terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+0041"))?;
     terminal.send(Key::Char('n'))?;
@@ -1026,7 +994,7 @@ fn inspector_copy_dialog_uses_fixed_scope_and_available_formats(
     #[case] input: &str,
     #[case] surrogate: bool,
 ) -> termlens::Result<()> {
-    let mut terminal = termlens::bin!("sauva", size(60, 16), args([input, "--graphics", "off"]))?;
+    let mut terminal = spawn(command().size(60, 16).args([input]))?;
     terminal
         .wait_until(|screen| screen.row_text(2).contains(input) && screen.contains("Properties"))?;
     terminal.send(Key::Char('Y'))?;
@@ -1048,11 +1016,7 @@ fn inspector_copy_dialog_uses_fixed_scope_and_available_formats(
 #[test]
 fn normalization_comparison_opens_copy_formats_for_the_whole_selected_result()
 -> termlens::Result<()> {
-    let mut terminal = termlens::bin!(
-        "sauva",
-        size(60, 16),
-        args(["A\u{301}ﬃ", "--graphics", "off"])
-    )?;
+    let mut terminal = spawn(command().size(60, 16).args(["A\u{301}ﬃ"]))?;
     terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+0041"))?;
     terminal.send(Key::Char('n'))?;
     terminal.wait_until(|screen| screen.contains("NFC Result"))?;
@@ -1073,7 +1037,7 @@ fn normalization_comparison_opens_copy_formats_for_the_whole_selected_result()
 #[test]
 fn normalization_group_keys_follow_result_clusters_and_update_the_original_highlight()
 -> termlens::Result<()> {
-    let mut terminal = termlens::bin!("sauva", size(100, 30), args(["ﬃ👩‍💻B", "--graphics", "off"]))?;
+    let mut terminal = spawn(command().args(["ﬃ👩‍💻B"]))?;
     terminal.wait_until(|screen| screen.contains("5 code points"))?;
     terminal.send(Key::Char('n'))?;
     terminal.send(Key::Down)?;
@@ -1108,11 +1072,7 @@ fn normalization_group_keys_follow_result_clusters_and_update_the_original_highl
 
 #[test]
 fn starts_at_the_code_point_from_the_command_line() -> termlens::Result<()> {
-    let mut terminal = termlens::bin!(
-        "sauva",
-        size(100, 30),
-        args(["U+2192", "--graphics", "off"])
-    )?;
+    let mut terminal = spawn(command().args(["U+2192"]))?;
     let screen = terminal.snapshot_after(|screen| {
         screen.contains("U+2192") && screen.contains("RIGHTWARDS ARROW")
     })?;
@@ -1157,7 +1117,7 @@ fn starts_from_piped_stdin_and_still_accepts_keys(
 
 #[test]
 fn inspects_a_text_sequence_and_preserves_its_position_across_search() -> termlens::Result<()> {
-    let mut terminal = termlens::bin!("sauva", size(100, 30), args(["A→B", "--graphics", "off"]))?;
+    let mut terminal = spawn(command().args(["A→B"]))?;
     terminal.snapshot_after(|screen| {
         screen.contains("3 code points")
             && screen.contains("U+0041")
@@ -1204,11 +1164,7 @@ fn inspects_a_text_sequence_and_preserves_its_position_across_search() -> termle
 
 #[test]
 fn normalization_comparison_highlights_changes_and_preserves_navigation() -> termlens::Result<()> {
-    let mut terminal = termlens::bin!(
-        "sauva",
-        size(100, 30),
-        args(["A\u{0301} ①👩‍💻", "--graphics", "off"])
-    )?;
+    let mut terminal = spawn(command().args(["A\u{0301} ①👩‍💻"]))?;
     terminal.wait_until(|screen| screen.contains("7 code points"))?;
     terminal.send(Key::Down)?;
     terminal.send(Key::Char('n'))?;
@@ -1269,11 +1225,11 @@ fn normalization_comparison_highlights_changes_and_preserves_navigation() -> ter
 #[test]
 fn normalization_fits_the_minimum_terminal_and_opens_single_point_results() -> termlens::Result<()>
 {
-    let mut terminal = termlens::bin!(
-        "sauva",
-        size(60, 16),
-        answer_queries(false),
-        args(["A\u{0301}", "--graphics", "off"])
+    let mut terminal = spawn(
+        command()
+            .size(60, 16)
+            .answer_queries(false)
+            .args(["A\u{0301}"]),
     )?;
     terminal.wait_until(|screen| screen.contains("2 code points"))?;
     terminal.send(Key::Char('n'))?;
@@ -1320,11 +1276,10 @@ fn normalization_respects_custom_keys_colors_and_contextual_help() -> termlens::
         back = ["b"]
     "#,
     )?;
-    let mut terminal = termlens::bin!(
-        "sauva",
-        size(100, 30),
-        env("SAUVA_CONFIG_FILE", &path),
-        args(["A\u{0301} ①", "--graphics", "off"])
+    let mut terminal = spawn(
+        command()
+            .env("SAUVA_CONFIG_FILE", &path)
+            .args(["A\u{0301} ①"]),
     )?;
     terminal.wait_until(|screen| screen.contains("4 code points"))?;
     terminal.send(Key::Char('a'))?;
@@ -1352,11 +1307,7 @@ fn normalization_respects_custom_keys_colors_and_contextual_help() -> termlens::
 fn normalization_reference_scrolls_on_jumps_and_resizes_without_moving_the_original_selection()
 -> termlens::Result<()> {
     let source = "ﬃ".repeat(50);
-    let mut terminal = termlens::bin!(
-        "sauva",
-        size(100, 16),
-        args([source.as_str(), "--graphics", "off"])
-    )?;
+    let mut terminal = spawn(command().size(100, 16).args([source.as_str()]))?;
     terminal.wait_until(|screen| screen.contains("50 code points"))?;
     terminal.send(Key::Down)?;
     terminal.send(Key::Down)?;
@@ -1389,7 +1340,7 @@ fn normalization_reference_scrolls_on_jumps_and_resizes_without_moving_the_origi
 
 #[test]
 fn searches_for_a_name_and_opens_the_result_in_the_inspector() -> termlens::Result<()> {
-    let mut terminal = spawn("off")?;
+    let mut terminal = spawn(command())?;
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
 
     terminal.send(Key::Char('/'))?;
@@ -1416,7 +1367,7 @@ fn searches_for_a_name_and_opens_the_result_in_the_inspector() -> termlens::Resu
 
 #[test]
 fn searches_for_a_name_alias_and_explains_the_match() -> termlens::Result<()> {
-    let mut terminal = spawn("off")?;
+    let mut terminal = spawn(command())?;
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
 
     terminal.send(Key::Char('/'))?;
@@ -1443,7 +1394,7 @@ fn searches_for_a_name_alias_and_explains_the_match() -> termlens::Result<()> {
 
 #[test]
 fn reopens_search_and_corrects_a_query_with_no_results() -> termlens::Result<()> {
-    let mut terminal = spawn("off")?;
+    let mut terminal = spawn(command())?;
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
 
     terminal.send(Key::Char('/'))?;
@@ -1485,7 +1436,7 @@ fn reopens_search_and_corrects_a_query_with_no_results() -> termlens::Result<()>
 
 #[test]
 fn keeps_the_search_result_selected_across_terminal_resizes() -> termlens::Result<()> {
-    let mut terminal = spawn("off")?;
+    let mut terminal = spawn(command())?;
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
 
     terminal.send(Key::Char('/'))?;
@@ -1524,7 +1475,7 @@ fn keeps_the_search_result_selected_across_terminal_resizes() -> termlens::Resul
 
 #[test]
 fn search_help_does_not_edit_the_query_or_lose_the_result() -> termlens::Result<()> {
-    let mut terminal = spawn("off")?;
+    let mut terminal = spawn(command())?;
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
 
     terminal.send(Key::Char('/'))?;
@@ -1562,7 +1513,7 @@ fn search_help_does_not_edit_the_query_or_lose_the_result() -> termlens::Result<
 
 #[test]
 fn browses_through_planes_and_ranges_to_inspect_a_code_point() -> termlens::Result<()> {
-    let mut terminal = spawn("off")?;
+    let mut terminal = spawn(command())?;
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
 
     terminal.send(Key::Char('p'))?;
@@ -1599,7 +1550,7 @@ fn browses_through_planes_and_ranges_to_inspect_a_code_point() -> termlens::Resu
 
 #[test]
 fn filters_blocks_and_returns_through_help_resizes_and_code_points() -> termlens::Result<()> {
-    let mut terminal = spawn("off")?;
+    let mut terminal = spawn(command())?;
     terminal.wait_until(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
     terminal.send(Key::Char('b'))?;
     terminal.wait_until(|screen| {
@@ -1711,12 +1662,7 @@ fn block_filter_uses_custom_bindings_and_input_cursor_without_changing_search()
         close = ['f4']
     "#,
     )?;
-    let mut terminal = termlens::bin!(
-        "sauva",
-        size(100, 30),
-        env("SAUVA_CONFIG_FILE", &path),
-        args(["--graphics", "off"])
-    )?;
+    let mut terminal = spawn(command().env("SAUVA_CONFIG_FILE", &path))?;
     terminal.wait_until(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
     terminal.send(Key::Char('b'))?;
     terminal.wait_until(|screen| footer_contains(screen, &["f Filter", "F5 Close"]))?;
@@ -1815,12 +1761,7 @@ fn block_browsing_returns_through_its_list_and_inspects_the_selected_code_point(
             ""
         },
     )?;
-    let mut terminal = termlens::bin!(
-        "sauva",
-        size(100, 30),
-        env("SAUVA_CONFIG_FILE", &path),
-        args(["--graphics", "off"])
-    )?;
+    let mut terminal = spawn(command().env("SAUVA_CONFIG_FILE", &path))?;
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
 
     if from_property {
@@ -1881,7 +1822,7 @@ fn block_browsing_returns_through_its_list_and_inspects_the_selected_code_point(
 
 #[test]
 fn cancels_direct_code_point_browsing_without_changing_the_inspector() -> termlens::Result<()> {
-    let mut terminal = spawn("off")?;
+    let mut terminal = spawn(command())?;
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
 
     terminal.send(Key::Char('c'))?;
@@ -1901,7 +1842,7 @@ fn cancels_direct_code_point_browsing_without_changing_the_inspector() -> termle
 
 #[test]
 fn redraws_across_the_minimum_terminal_size_boundary() -> termlens::Result<()> {
-    let mut terminal = spawn("off")?;
+    let mut terminal = spawn(command())?;
     terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
 
     resize_and_wait(&mut terminal, 59, 15, |screen| {
@@ -1922,7 +1863,9 @@ fn redraws_across_the_minimum_terminal_size_boundary() -> termlens::Result<()> {
     ignore = "ConPTY does not preserve Kitty graphics transmissions"
 )]
 fn synchronizes_kitty_glyph_updates_across_copy_dialog_transitions() -> termlens::Result<()> {
-    let mut terminal = spawn("force")?;
+    let mut terminal = command()
+        .args(["--graphics", "force"])
+        .spawn(env!("CARGO_BIN_EXE_sauva"))?;
     let screen = terminal.snapshot_after(|screen| {
         screen.contains("Font") && screen.contains("Regular") && screen.graphics().kitty() == 1
     })?;

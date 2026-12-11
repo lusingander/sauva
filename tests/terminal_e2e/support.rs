@@ -1,7 +1,13 @@
-use termlens::{Color, Key, Screen, Terminal};
+use termlens::{Color, Key, Screen, Terminal, TerminalBuilder};
 
-pub fn spawn(graphics: &str) -> termlens::Result<Terminal> {
-    termlens::bin!("sauva", size(100, 30), args(["--graphics", graphics]))
+pub fn command() -> TerminalBuilder {
+    Terminal::builder().size(100, 30).env_clear()
+}
+
+pub fn spawn(command: TerminalBuilder) -> termlens::Result<Terminal> {
+    command
+        .args(["--graphics", "off"])
+        .spawn(env!("CARGO_BIN_EXE_sauva"))
 }
 
 pub fn selected_property(screen: &Screen, label: &str) -> bool {
