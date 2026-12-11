@@ -1,12 +1,14 @@
 use rstest::rstest;
 use termlens::{Key, Terminal};
 
-use crate::support::{command, footer_contains, quit, resize_and_wait, spawn};
+use crate::support::{command, footer_contains, inspector_subject, quit, resize_and_wait, spawn};
 
 #[test]
 fn starts_and_restores_the_terminal_on_quit() -> termlens::Result<()> {
     let mut terminal = spawn(command())?;
-    let screen = terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
+    let screen = terminal.snapshot_after(|screen| {
+        inspector_subject(screen, "U+0041") && screen.contains("LATIN CAPITAL LETTER A")
+    })?;
 
     assert!(screen.alternate_screen(), "{screen}");
     assert!(screen.contains("Graphics disabled"), "{screen}");
@@ -21,7 +23,7 @@ fn starts_and_restores_the_terminal_on_quit() -> termlens::Result<()> {
 fn starts_at_the_code_point_from_the_command_line() -> termlens::Result<()> {
     let mut terminal = spawn(command().args(["U+2192"]))?;
     let screen = terminal.snapshot_after(|screen| {
-        screen.contains("U+2192") && screen.contains("RIGHTWARDS ARROW")
+        inspector_subject(screen, "U+2192") && screen.contains("RIGHTWARDS ARROW")
     })?;
 
     assert!(screen.contains("Identity"), "{screen}");
@@ -65,14 +67,16 @@ fn starts_from_piped_stdin_and_still_accepts_keys(
 #[test]
 fn redraws_across_the_minimum_terminal_size_boundary() -> termlens::Result<()> {
     let mut terminal = spawn(command())?;
-    terminal.snapshot_after(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
+    terminal.snapshot_after(|screen| {
+        inspector_subject(screen, "U+0041") && screen.contains("LATIN CAPITAL LETTER A")
+    })?;
 
     resize_and_wait(&mut terminal, 59, 15, |screen| {
         screen.contains("Terminal too small")
     })?;
 
     resize_and_wait(&mut terminal, 60, 16, |screen| {
-        screen.contains("LATIN CAPITAL LETTER A")
+        inspector_subject(screen, "U+0041") && screen.contains("LATIN CAPITAL LETTER A")
     })?;
 
     quit(&mut terminal)?;
@@ -89,20 +93,26 @@ fn synchronizes_kitty_glyph_updates_across_copy_dialog_transitions() -> termlens
         .args(["--graphics", "force"])
         .spawn(env!("CARGO_BIN_EXE_sauva"))?;
     let screen = terminal.snapshot_after(|screen| {
-        screen.contains("Font") && screen.contains("Regular") && screen.graphics().kitty() == 1
+        inspector_subject(screen, "U+0041")
+            && screen.contains("Font")
+            && screen.contains("Regular")
+            && screen.graphics().kitty() == 1
     })?;
 
     assert_eq!(screen.graphics().kitty(), 1, "{screen}");
     assert!(screen.repaints() > 0, "{screen}");
 
     terminal.send(Key::Char('Y'))?;
-    let dialog = terminal.snapshot_after(|screen| footer_contains(screen, &["Enter Copy"]))?;
+    let dialog = terminal.snapshot_after(|screen| {
+        screen.contains("┌ Copy ") && footer_contains(screen, &["Enter Copy"])
+    })?;
     assert_eq!(dialog.repaints(), screen.repaints() + 1);
     assert_eq!(dialog.graphics().deletes(), 1);
 
     terminal.send(Key::Esc)?;
     let restored = terminal.snapshot_after(|screen| {
-        screen.contains("Font")
+        inspector_subject(screen, "U+0041")
+            && screen.contains("Font")
             && footer_contains(screen, &["Y Copy..."])
             && screen.graphics().kitty() == 2
     })?;
