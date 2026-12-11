@@ -1,6 +1,6 @@
 # Normalization
 
-From [Sequence](./sequence.md), press <kbd>n</kbd> to compare the input with its NFC, NFD, NFKC, and NFKD normalized forms.
+Compare the input from [Sequence](./sequence.md) with its NFC, NFD, NFKC, and NFKD normalized forms.
 
 ```sh
 sauva 'Á①ﬃ'
@@ -30,14 +30,12 @@ Examples of individual transformations:
 
 ## Comparison
 
-The comparison screen shows:
+The comparison screen highlights changed regions and shows:
 
 - The original text and its code point sequence.
 - Whether each form changes the input.
 - Code point (`CP`), UTF-8 byte (`Bytes`), and grapheme cluster (`GC`) counts for each form.
 - The selected form's result, code point sequence, and number of changed regions.
-
-Changed regions use the configured difference colors and underlining. Spaces and invisible characters are represented with display aids; the copied result contains the actual normalized text.
 
 ## Inspect a Result
 
@@ -45,7 +43,7 @@ Each normalized result can be opened as a code point list.
 
 ![Normalization result](https://raw.githubusercontent.com/lusingander/sauva/refs/heads/master/img/sequence-normalization-result.png)
 
-The result is shown alongside the original code point list. As you select a result code point, the corresponding region in the original is highlighted and brought into view. This makes compositions and expansions easier to follow.
+The result appears alongside the original code point list, with corresponding regions highlighted to help follow compositions and expansions.
 
 Result code points can be opened in the [Inspector](./inspector.md) to read their properties.
 
@@ -55,13 +53,18 @@ Quick copying from form comparison takes the whole normalized result as text. Th
 
 ## Operations
 
+In Sequence:
+
+| Keys | Action |
+| --- | --- |
+| <kbd>n</kbd> | Open normalization comparison |
+
 | Keys | In form comparison | In a result list |
 | --- | --- | --- |
 | <kbd>Up</kbd> / <kbd>Down</kbd> | Select a form | Select a code point |
 | <kbd>Enter</kbd> | Open the selected result | Open the selected code point in the Inspector |
 | <kbd>y</kbd> | Copy the whole normalized result | — |
-| <kbd>Y</kbd> | Open the copy dialog for the whole result | Open the copy dialog |
-| <kbd>Esc</kbd> | Return to the original sequence | Return to form comparison |
+| <kbd>Y</kbd> | Open the copy dialog for the whole normalized result | Open the copy dialog |
 
 <kbd>Backspace</kbd> in the Inspector returns to the result list.
 

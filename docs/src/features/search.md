@@ -1,6 +1,6 @@
 # Search
 
-Press <kbd>/</kbd> in the Inspector to search by character, code point, Unicode name, or formal name alias.
+Find code points by character, code point value, Unicode name, or formal name alias.
 
 ![Search results](https://raw.githubusercontent.com/lusingander/sauva/refs/heads/master/img/filter.png)
 
@@ -32,15 +32,22 @@ Direct character or code point matches appear first. Name and alias matches foll
 
 Spaces, hyphens, and either end of the name count as word boundaries. For example, `CAT` ranks `CRYING CAT FACE` above `MULTIPLICATION SIGN`.
 
-A code point appears only once even if both its name and an alias match. Matching text is highlighted.
+A code point appears only once even if both its name and an alias match.
 
 ## Operations
+
+In the Inspector:
+
+| Keys | Action |
+| --- | --- |
+| <kbd>/</kbd> | Open Search |
+
+In Search:
 
 | Keys | Action |
 | --- | --- |
 | Character keys | Edit the query |
 | <kbd>Up</kbd> / <kbd>Down</kbd> | Select a result |
 | <kbd>Enter</kbd> | Open the selected result in the Inspector |
-| <kbd>Esc</kbd> | Close Search and return to the Inspector |
 
 See [Keybindings](../keybindings/index.md#search) for all Search controls.

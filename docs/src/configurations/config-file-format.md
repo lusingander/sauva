@@ -15,7 +15,7 @@ The configuration structure is also described by [config.schema.json](https://gi
 
 These settings control the TUI's colors:
 
-| Setting | Default | Use |
+| Setting | Default | Description |
 | --- | --- | --- |
 | `fg` | `"reset"` | Main text |
 | `bg` | `"reset"` | Main background |
@@ -57,25 +57,27 @@ bg = "light-blue"
 
 ## `glyph_preview`
 
-| Setting | Type | Default |
+| Setting | Default | Description |
 | --- | --- | --- |
-| `font_families` | Array of font family names | `[]` |
-| `emoji_font_families` | Array of font family names | `[]` |
-| `fg` | RGB or RGBA color string | `"#f5f7fa"` |
-| `bg` | RGB or RGBA color string | `"#00000000"` |
+| `font_families` | `[]` | Preferred text font families, in order |
+| `emoji_font_families` | `[]` | Preferred emoji font families, in order |
+| `fg` | `"#f5f7fa"` | Glyph foreground color |
+| `bg` | `"#00000000"` | Image background color |
 
-Empty or whitespace-only family names are rejected. Image colors accept `#RRGGBB` or `#RRGGBBAA`, including an alpha channel.
+Font family settings are arrays of family names. Empty or whitespace-only names are rejected. Image colors are strings in `#RRGGBB` or `#RRGGBBAA` format, including an optional alpha channel.
 
 See [Glyph Preview](./glyph-preview.md) for examples and the complete font selection order.
 
 ## `ui`
 
+| Setting | Default | Description |
+| --- | --- | --- |
+| `input_cursor` | `"native"` | Text input cursor |
+| `bookmark_date_format` | `"%Y-%m-%d %H:%M %Z"` | Format for bookmark registration times |
+
 ### `input_cursor`
 
-The cursor shown in Search and the Block filter.
-
-- Default: `"native"`, using the terminal's native cursor.
-- Use `{ text = "..." }` for a text cursor. Its text must occupy exactly one terminal cell, without control characters.
+Use `"native"` for the terminal's native cursor or `{ text = "..." }` for a text cursor. Custom cursor text must occupy exactly one terminal cell, without control characters.
 
 ```toml
 [ui]
@@ -84,10 +86,9 @@ input_cursor = { text = "|" }
 
 ### `bookmark_date_format`
 
-The [strftime format](https://docs.rs/jiff/latest/jiff/fmt/strtime/index.html) for bookmark registration times, shown in the selected entry's details. Times use the local time zone.
+Use a [strftime format](https://docs.rs/jiff/latest/jiff/fmt/strtime/index.html) for bookmark registration times. Times use the local time zone, for example `2026-10-16 14:32 JST` with the default format.
 
-- Default: `"%Y-%m-%d %H:%M %Z"`, such as `2026-10-16 14:32 JST`.
-- The format must produce nonempty text without control characters. Invalid formats are rejected at startup.
+The format must produce nonempty text without control characters. Invalid formats are rejected at startup.
 
 ```toml
 [ui]

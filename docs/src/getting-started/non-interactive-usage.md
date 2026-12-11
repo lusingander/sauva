@@ -1,6 +1,6 @@
 # Non-interactive Usage
 
-Use `-o, --output <FORMAT>` to print a plain or JSON analysis report, or a quoted JSON or Rust string literal and exit. This requires no interactive terminal, fonts, or clipboard and does not load user configuration.
+Use `-o, --output <FORMAT>` to print a Unicode analysis report or quoted string literal and exit. This requires no interactive terminal, fonts, or clipboard and does not load user configuration.
 
 ## Usage
 
@@ -12,7 +12,7 @@ sauva -o json-string U+2192
 sauva --output rust-string --text 'Á😀'
 ```
 
-Input is required and follows the shared [input interpretation](./command-line-options.md#input) and [`--text`](./command-line-options.md#-t---text-text) rules. Use `-` to [read stdin](./command-line-options.md#reading-from-stdin). Empty input is rejected.
+Input is required and follows the shared [input interpretation](./command-line-options.md#input) and [`--text`](./command-line-options.md#-t---text-text) rules. Use `-` to [read stdin](./command-line-options.md#reading-from-stdin).
 
 An explicit `--graphics` option cannot be combined with `--output`, including `--graphics auto`. Omitting `--output` starts the TUI, even when stdout is redirected.
 

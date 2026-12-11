@@ -1,8 +1,6 @@
 # Compatibility
 
-## Operating Systems
-
-macOS and Linux are supported. Windows is not currently supported.
+See [Requirements](./requirements.md) for supported operating systems and the minimum terminal size.
 
 ## Terminal Graphics
 
@@ -40,9 +38,7 @@ sauva --graphics off
 
 ## Fonts
 
-Sauva does not bundle fonts. The available glyphs and their appearance depend on the fonts installed on the system.
-
-Additional fonts are optional. If a character has no glyph preview, installing a font that covers it may help. Useful starting points include:
+Optional fonts for additional character coverage include:
 
 | Fonts | Useful for |
 | --- | --- |
@@ -50,15 +46,9 @@ Additional fonts are optional. If a character has no glyph preview, installing a
 | [Noto Sans CJK](https://github.com/notofonts/noto-cjk) | Chinese, Japanese, and Korean characters |
 | [Noto Color Emoji](https://github.com/googlefonts/noto-emoji) | Color emoji on Linux |
 
-Coverage varies by font and version. Install the fonts needed for the characters you want to explore.
+Coverage varies by font and version.
 
 - macOS uses Core Text to find system fonts.
 - Linux uses Fontconfig when available. If Fontconfig cannot be loaded, Sauva uses a best-effort font database lookup.
 
-Preferred text and emoji fonts can be configured separately. See [Glyph Preview](../configurations/glyph-preview.md) for the selection order and settings.
-
-Glyph preview fonts are selected independently of the terminal's text font, so terminal-rendered characters and glyph images can look different. The glyph preview settings do not change the terminal's text font.
-
-## Layout
-
-The TUI adapts to the terminal size. Some preview panels are hidden at smaller widths, while the main text view remains available. See [Requirements](./requirements.md) for the minimum size.
+See [Glyph Preview](../configurations/glyph-preview.md) for preferred fonts and the selection order.

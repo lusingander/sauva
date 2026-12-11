@@ -1,6 +1,6 @@
 # Glyph Preview
 
-The glyph preview renders the selected code point as an image using a font installed on your system. When space is available, the preview panel also shows the font family, style, and version.
+The glyph preview renders the selected code point as an image using a font installed on your system.
 
 The image font is selected independently of the terminal's text font. Configure it in the `[glyph_preview]` section:
 
@@ -21,7 +21,7 @@ For each code point, Sauva tries:
 
 Missing families and fonts without a usable glyph are skipped.
 
-Sauva does not install fonts. Specify family names for fonts already installed on the machine. The chosen font can vary between code points and between operating systems.
+Specify family names of installed fonts. The selected font can vary by code point and operating system.
 
 For OS-specific font lookup and terminal support, see [Compatibility](../getting-started/compatibility.md).
 

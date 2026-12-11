@@ -1,13 +1,6 @@
 # Browse
 
-Browse Unicode by numeric location or by a named block. From the Inspector, use these shortcuts:
-
-| Key | Starting view |
-| --- | --- |
-| <kbd>p</kbd> | Planes |
-| <kbd>r</kbd> | Ranges in the current plane |
-| <kbd>b</kbd> | Blocks |
-| <kbd>c</kbd> | Code points in the current range |
+Browse Unicode by numeric location or by a named block.
 
 ## Planes and Ranges
 
@@ -45,12 +38,20 @@ Code point grids include unassigned and special code points, so an entry may hav
 
 ## Operations
 
+In the Inspector:
+
+| Keys | Action |
+| --- | --- |
+| <kbd>p</kbd> | Open the Plane list |
+| <kbd>r</kbd> | Open the Range list for the current plane |
+| <kbd>b</kbd> | Open the Block list |
+| <kbd>c</kbd> | Open code points in the current range |
+
 | Keys | In Browse | While editing the Block filter |
 | --- | --- | --- |
 | Arrow keys | Select an item or code point | — |
 | <kbd>/</kbd> | Edit the Block name filter | — |
 | <kbd>Enter</kbd> | Open the next level or inspect the selected code point | Apply the filter and return to the Block list |
 | <kbd>Backspace</kbd> | Return to the previous browse level, or to the Inspector at the starting level | Edit the query |
-| <kbd>Esc</kbd> | Clear an active filter in the Block list; otherwise close Browse | Clear the filter |
 
 See [Keybindings](../keybindings/index.md#browse-lists) for all Browse controls.
