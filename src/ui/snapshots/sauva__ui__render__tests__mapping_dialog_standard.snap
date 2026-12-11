@@ -1,0 +1,34 @@
+---
+source: src/ui/render.rs
+expression: "render_to_text(&state, 100, 30)"
+---
+ sauva / Inspector
+
+ Properties · U+00DF                              Relevant  │ Glyph
+ Identity                                                   ┃  Font     —
+  Character                  ß                              ┃  Version  —
+  Code Point                 U+00DF                         ┃
+  Primary Name               LATIN SMALL LETTER SHARP S     ┃
+  Plane                      0 — Basic Multilingual Plane   ┃
+  Block                      Latin-1 Supplement             ┃
+ ─────────────────────────────────────────────────────────  ┃
+ Classification                                             ┃
+  General Ca
+  Script     ┌ Follow Mapping ──────────────────────────────────────────────── U+00DF ┐
+  Age        │  Uppercase Mapping                                                     │
+  East Asian │  SS                                                                    │
+  Bidi Class │                                                                        │ pport
+ ─────────── │  1  U+0053    S — LATIN CAPITAL LETTER S                               │
+ Case        │  2  U+0053    S — LATIN CAPITAL LETTER S                               │
+  Uppercase  └─────────────────────────────────────────────────────────────────── 1/2 ┘
+    U+0053 L
+    U+0053 LATIN CAPITAL LETTER S                           ┃
+  Titlecase Mapping                                         │
+    U+0053 LATIN CAPITAL LETTER S                           │
+    U+0073 LATIN SMALL LETTER S                             │
+  Case Folding               U+0073 LATIN SMALL LETTER S    │
+                             U+0073 LATIN SMALL LETTER S    │
+ ─────────────────────────────────────────────────────────  │
+ Encoding                                                   │
+
+ k/j Select  g/G Ends  Enter Inspect  Esc Cancel                                            F1 Help

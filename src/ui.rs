@@ -6,6 +6,7 @@ pub mod help;
 pub mod inspector;
 mod key_value;
 pub mod layout;
+pub mod mapping_dialog;
 mod normalization;
 pub mod normalization_result;
 pub mod property;

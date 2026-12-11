@@ -1,0 +1,20 @@
+---
+source: src/ui/render.rs
+expression: text
+---
+ sauva / Inspector
+
+ Properties · U+00E9                              Relevant
+  General Category           Ll — Lowercase Letter
+
+  ┌ Follow Mapping ────────────────────────────── U+00E9 ┐
+  │  Decomposition                                       │
+  │  é                                                   │
+  │                                                      │
+  │  1  U+0065    e — LATIN SMALL LETTER E               │
+  │  2  U+0301    ◌́ — COMBINING ACUTE ACCENT             │
+  └───────────────────────────────────────────────── 2/2 ┘
+
+    U+00C9 LATIN CAPITAL LETTER E WITH ACUTE
+
+ k/j Select  g/G Ends  Enter Inspect  Esc Cancel    F1 Help

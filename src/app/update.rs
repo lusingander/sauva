@@ -7,6 +7,7 @@ use crate::{
     browser::{BrowseState, BrowseTarget},
     copy_dialog::CopyDialogState,
     inspector::{InspectorAction, InspectorFieldId},
+    mapping_dialog::MappingDialogState,
     normalization::NormalizationState,
     property::PropertyState,
     search::SearchState,
@@ -15,6 +16,24 @@ use crate::{
 
 pub fn update(state: &mut AppState, action: Action) {
     // A dialog owns input without replacing the underlying screen or selection.
+    if state.mapping_dialog.is_some()
+        && !matches!(
+            action,
+            Action::Quit
+                | Action::ToggleHelp
+                | Action::CloseHelp
+                | Action::MoveHelp(_)
+                | Action::ResizeHelpViewport { .. }
+                | Action::CloseMappingDialog
+                | Action::MoveMappingDialog(_)
+                | Action::InspectMappingSelection
+                | Action::ResizeMappingDialogViewport(_)
+                | Action::UpdateGlyphPreview(_)
+                | Action::ShowFooterStatus(_)
+        )
+    {
+        return;
+    }
     if state.copy_dialog.is_some()
         && !matches!(
             action,
@@ -57,6 +76,10 @@ pub fn update(state: &mut AppState, action: Action) {
         state.footer_status = None;
     }
     match action {
+        Action::CloseMappingDialog
+        | Action::MoveMappingDialog(_)
+        | Action::InspectMappingSelection
+        | Action::ResizeMappingDialogViewport(_) => update_mapping_dialog(state, action),
         Action::ToggleHelp
         | Action::CloseHelp
         | Action::MoveHelp(_)
@@ -213,11 +236,14 @@ fn update_inspector(state: &mut AppState, action: Action) {
                             refresh_preview_for_change(state, previous_preview);
                         }
                     }
-                    InspectorAction::FollowMapping(code_points) => {
-                        if let [code_point] = code_points.as_slice() {
-                            follow_mapping(state, *code_point);
+                    InspectorAction::FollowMapping(code_points) => match code_points.as_slice() {
+                        [code_point] => follow_mapping(state, *code_point),
+                        [] => {}
+                        _ => {
+                            state.mapping_dialog =
+                                Some(MappingDialogState::new(field.label(), code_points.clone()));
                         }
-                    }
+                    },
                 }
             }
         }
@@ -400,6 +426,9 @@ fn update_bookmarks(state: &mut AppState, action: Action) {
         _ if state.bookmarks.is_editing_filter() => {}
         Action::SwitchBookmarkSort => state.bookmarks.switch_sort(),
         Action::CloseBookmarks => {
+            if state.inspecting_bookmark {
+                state.inspector_history.clear();
+            }
             if let Some(origin) = state.bookmark_origin.take() {
                 select_code_point(state, origin);
             }
@@ -544,6 +573,26 @@ fn update_copy_dialog(state: &mut AppState, action: Action) {
                 state.copy_dialog = None;
             }
             state.footer_status = Some(status);
+        }
+        _ => {}
+    }
+}
+
+fn update_mapping_dialog(state: &mut AppState, action: Action) {
+    if state.help.is_open() {
+        return;
+    }
+    let Some(dialog) = state.mapping_dialog.as_mut() else {
+        return;
+    };
+    match action {
+        Action::CloseMappingDialog => state.mapping_dialog = None,
+        Action::MoveMappingDialog(movement) => dialog.move_selection(movement),
+        Action::ResizeMappingDialogViewport(height) => dialog.resize_viewport(height),
+        Action::InspectMappingSelection => {
+            let selected = dialog.selected();
+            state.mapping_dialog = None;
+            follow_mapping(state, selected);
         }
         _ => {}
     }

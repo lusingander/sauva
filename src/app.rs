@@ -11,6 +11,7 @@ use crate::{
     copy_dialog::{CopyDialogState, CopyMove, CopySource},
     help::{HelpMove, HelpState},
     inspector::{InspectorField, InspectorGroup, InspectorMove, InspectorState},
+    mapping_dialog::{MappingDialogState, MappingMove},
     normalization::{NormalizationMove, NormalizationState},
     preview::{GlyphPreviewState, GlyphPreviewUpdate},
     property::PropertyState,
@@ -44,6 +45,10 @@ pub enum Action {
     ActivateInspectorField,
     ToggleInspectorProperties,
     CopyInspectorValue,
+    CloseMappingDialog,
+    MoveMappingDialog(MappingMove),
+    InspectMappingSelection,
+    ResizeMappingDialogViewport(usize),
     ResizeInspectorViewport {
         viewport_height: usize,
         document_height: usize,
@@ -108,6 +113,7 @@ impl Action {
             Self::ResizeHelpViewport { .. }
                 | Self::ResizePropertyViewport { .. }
                 | Self::ResizeInspectorViewport { .. }
+                | Self::ResizeMappingDialogViewport(_)
                 | Self::ResizeBrowserViewport(_)
                 | Self::ResizeSearchViewport(_)
                 | Self::ResizeBookmarksViewport(_)
@@ -213,6 +219,7 @@ pub struct AppState {
     selected: CodePoint,
     inspector: InspectorState,
     inspector_history: Vec<(CodePoint, InspectorState)>,
+    mapping_dialog: Option<MappingDialogState>,
     property: Option<PropertyState>,
     reference_request: Option<&'static str>,
     browse: Option<BrowseState>,
@@ -278,6 +285,10 @@ impl AppState {
         InspectorField::for_code_point(self.selected, self.inspector.display_mode())
             .into_iter()
             .nth(self.inspector.selected_index())
+    }
+
+    pub fn mapping_dialog(&self) -> Option<&MappingDialogState> {
+        self.mapping_dialog.as_ref()
     }
 
     pub fn browse(&self) -> Option<&BrowseState> {
@@ -385,7 +396,11 @@ impl AppState {
     }
 
     pub fn preview_code_point(&self) -> Option<CodePoint> {
-        if self.help.is_open() || self.copy_dialog.is_some() || self.property.is_some() {
+        if self.help.is_open()
+            || self.copy_dialog.is_some()
+            || self.mapping_dialog.is_some()
+            || self.property.is_some()
+        {
             return None;
         }
 
@@ -1471,10 +1486,13 @@ mod tests {
         assert_eq!(state.inspector(), &first);
     }
 
-    #[test]
-    fn mapping_jumps_preserve_sequence_normalization_and_bookmark_origins() {
-        use crate::inspector::InspectorFieldId;
-
+    #[rstest::rstest]
+    #[case(crate::inspector::InspectorFieldId::UppercaseMapping, 'É')]
+    #[case(crate::inspector::InspectorFieldId::Decomposition, 'e')]
+    fn mapping_jumps_preserve_sequence_normalization_and_bookmark_origins(
+        #[case] field: crate::inspector::InspectorFieldId,
+        #[case] target: char,
+    ) {
         let mut sequence = AppState::with_sequence("éß".to_owned());
         update(&mut sequence, Action::InspectSequenceCodePoint);
         let mut normalized = AppState::with_sequence("éß".to_owned());
@@ -1496,10 +1514,13 @@ mod tests {
         ] {
             let sequence = state.original_sequence().cloned();
             let normalization_result = state.showing_normalization_result();
-            select_inspector_field(&mut state, InspectorFieldId::UppercaseMapping);
+            select_inspector_field(&mut state, field);
             let inspector = state.inspector().clone();
             update(&mut state, Action::ActivateInspectorField);
-            assert_eq!(state.selected(), CodePoint::from('É'));
+            if state.mapping_dialog().is_some() {
+                update(&mut state, Action::InspectMappingSelection);
+            }
+            assert_eq!(state.selected(), CodePoint::from(target));
             update(&mut state, Action::BackInspector);
             assert_eq!(state.view(), View::Inspector);
             assert_eq!(state.selected(), CodePoint::from('é'));
@@ -1518,6 +1539,147 @@ mod tests {
             update(&mut state, Action::BackInspector);
             assert_eq!(state.view(), parent);
         }
+    }
+
+    #[test]
+    fn mapping_dialog_preserves_duplicate_positions_and_owns_input_until_confirmed_or_cancelled() {
+        use crate::{inspector::InspectorFieldId, mapping_dialog::MappingMove};
+
+        let mut state = AppState::with_selected(CodePoint::from('ß'));
+        select_inspector_field(&mut state, InspectorFieldId::UppercaseMapping);
+        let inspector = state.inspector().clone();
+        update(&mut state, Action::ActivateInspectorField);
+        assert_eq!(
+            state.mapping_dialog().unwrap().code_points(),
+            [CodePoint::from('S'); 2]
+        );
+        assert!(state.preview_code_point().is_none());
+        for action in [
+            Action::MoveCodePoint(CodePointMove::Next),
+            Action::MoveInspector(InspectorMove::Last),
+            Action::ToggleInspectorProperties,
+            Action::OpenBrowser(BrowseLevel::Plane),
+            Action::OpenSearch,
+            Action::OpenProperty,
+            Action::OpenCopyDialog,
+            Action::ToggleBookmark,
+            Action::BackInspector,
+        ] {
+            update(&mut state, action);
+            assert_eq!(state.selected(), CodePoint::from('ß'));
+            assert_eq!(state.view(), View::Inspector);
+            assert_eq!(state.inspector(), &inspector);
+        }
+        assert!(state.take_bookmark_request().is_none());
+        update(&mut state, Action::ToggleHelp);
+        for action in [
+            Action::MoveMappingDialog(MappingMove::Next),
+            Action::InspectMappingSelection,
+            Action::CloseMappingDialog,
+        ] {
+            update(&mut state, action);
+        }
+        assert_eq!(state.mapping_dialog().unwrap().selected_index(), 0);
+        update(&mut state, Action::CloseHelp);
+        update(&mut state, Action::MoveMappingDialog(MappingMove::Next));
+        assert_eq!(state.mapping_dialog().unwrap().selected_index(), 1);
+        update(&mut state, Action::CloseMappingDialog);
+        assert!(state.mapping_dialog().is_none());
+        assert_eq!(state.selected(), CodePoint::from('ß'));
+        assert_eq!(state.inspector(), &inspector);
+        assert!(!state.has_inspector_parent());
+        assert_eq!(state.preview_code_point(), Some(CodePoint::from('ß')));
+
+        update(&mut state, Action::ActivateInspectorField);
+        update(&mut state, Action::MoveMappingDialog(MappingMove::Next));
+        update(&mut state, Action::InspectMappingSelection);
+        assert_eq!(state.selected(), CodePoint::from('S'));
+        assert!(state.mapping_dialog().is_none());
+        update(&mut state, Action::BackInspector);
+        assert_eq!(state.selected(), CodePoint::from('ß'));
+        assert_eq!(state.inspector(), &inspector);
+        assert!(state.mapping_dialog().is_none());
+    }
+
+    #[rstest::rstest]
+    #[case('é', crate::inspector::InspectorFieldId::Decomposition, 1, '\u{0301}')]
+    #[case('ﬃ', crate::inspector::InspectorFieldId::Decomposition, 2, 'i')]
+    #[case('각', crate::inspector::InspectorFieldId::Decomposition, 1, '\u{11a8}')]
+    #[case('가', crate::inspector::InspectorFieldId::Decomposition, 1, '\u{1161}')]
+    #[case('ﷺ', crate::inspector::InspectorFieldId::Decomposition, 17, 'م')]
+    #[case(
+        'İ',
+        crate::inspector::InspectorFieldId::LowercaseMapping,
+        1,
+        '\u{0307}'
+    )]
+    fn mapping_dialog_follows_ordered_decomposition_and_case_components(
+        #[case] source: char,
+        #[case] field: crate::inspector::InspectorFieldId,
+        #[case] position: usize,
+        #[case] target: char,
+    ) {
+        use crate::mapping_dialog::MappingMove;
+
+        let mut state = AppState::with_selected(CodePoint::from(source));
+        select_inspector_field(&mut state, field);
+        update(&mut state, Action::ActivateInspectorField);
+        update(&mut state, Action::ResizeMappingDialogViewport(4));
+        for _ in 0..position {
+            update(&mut state, Action::MoveMappingDialog(MappingMove::Next));
+        }
+        let dialog = state.mapping_dialog().unwrap();
+        assert_eq!(dialog.selected_index(), position);
+        assert!(dialog.visible_range().contains(&position));
+        assert_eq!(dialog.selected(), CodePoint::from(target));
+        update(&mut state, Action::InspectMappingSelection);
+        assert_eq!(state.selected(), CodePoint::from(target));
+        update(&mut state, Action::BackInspector);
+        assert_eq!(state.selected(), CodePoint::from(source));
+        assert_eq!(state.inspector_field().unwrap().id(), field);
+    }
+
+    #[test]
+    fn a_single_decomposition_target_is_followed_without_a_dialog() {
+        use crate::inspector::InspectorFieldId;
+
+        let mut state = AppState::with_selected(CodePoint::from('Å'));
+        select_inspector_field(&mut state, InspectorFieldId::Decomposition);
+        let inspector = state.inspector().clone();
+        update(&mut state, Action::ActivateInspectorField);
+        assert_eq!(state.selected(), CodePoint::from('Å'));
+        assert!(state.mapping_dialog().is_none());
+        update(&mut state, Action::BackInspector);
+        assert_eq!(state.selected(), CodePoint::from('Å'));
+        assert_eq!(state.inspector(), &inspector);
+    }
+
+    #[test]
+    fn cancelling_bookmarks_preserves_mapping_history_until_a_bookmark_is_inspected() {
+        use crate::inspector::InspectorFieldId;
+
+        let mut state = AppState::with_selected(CodePoint::from('é'));
+        state.set_bookmarks(vec![Bookmark::new(
+            CodePoint::from('Å'),
+            jiff::Timestamp::UNIX_EPOCH,
+        )]);
+        select_inspector_field(&mut state, InspectorFieldId::UppercaseMapping);
+        update(&mut state, Action::ActivateInspectorField);
+        update(&mut state, Action::OpenBookmarks);
+        update(&mut state, Action::CloseBookmarks);
+        assert_eq!(state.selected(), CodePoint::from('É'));
+        assert!(state.has_inspector_parent());
+        update(&mut state, Action::OpenBookmarks);
+        update(&mut state, Action::InspectBookmark);
+        select_inspector_field(&mut state, InspectorFieldId::LowercaseMapping);
+        update(&mut state, Action::ActivateInspectorField);
+        assert_eq!(state.selected(), CodePoint::from('å'));
+        update(&mut state, Action::OpenBookmarks);
+        update(&mut state, Action::CloseBookmarks);
+        assert_eq!(state.selected(), CodePoint::from('É'));
+        assert!(!state.has_inspector_parent());
+        update(&mut state, Action::BackInspector);
+        assert_eq!(state.selected(), CodePoint::from('É'));
     }
 
     #[test]

@@ -58,6 +58,7 @@ pub enum Context {
     Normalization,
     NormalizationResult,
     CopyDialog,
+    MappingDialog,
     BrowsePlane,
     BrowseRange,
     BrowseBlock,
@@ -79,6 +80,7 @@ impl Context {
             Self::Normalization => "normalization",
             Self::NormalizationResult => "normalization_result",
             Self::CopyDialog => "copy_dialog",
+            Self::MappingDialog => "mapping_dialog",
             Self::BrowsePlane => "browse_plane",
             Self::BrowseRange => "browse_range",
             Self::BrowseBlock => "browse_block",
@@ -359,6 +361,9 @@ pub struct Keybindings {
     copy_dialog: CopyDialogKeybindings,
     #[garde(dive)]
     #[nested]
+    mapping_dialog: MappingDialogKeybindings,
+    #[garde(dive)]
+    #[nested]
     browse_plane: BrowsePlaneKeybindings,
     #[garde(dive)]
     #[nested]
@@ -390,6 +395,7 @@ impl Keybindings {
         self.normalization.append_bindings(&mut bindings);
         self.normalization_result.append_bindings(&mut bindings);
         self.copy_dialog.append_bindings(&mut bindings);
+        self.mapping_dialog.append_bindings(&mut bindings);
         self.browse_plane.append_bindings(&mut bindings);
         self.browse_range.append_bindings(&mut bindings);
         self.browse_block.append_bindings(&mut bindings);
@@ -541,6 +547,15 @@ keybinding_context!(CopyDialogKeybindings, Context::CopyDialog, {
     move_down => (Command::MoveDown, ["j", "down"]),
     move_left => (Command::MoveLeft, ["h", "left"]),
     move_right => (Command::MoveRight, ["l", "right"]),
+    first => (Command::First, ["g"]),
+    last => (Command::Last, ["G"]),
+    activate => (Command::Activate, ["enter"]),
+});
+
+keybinding_context!(MappingDialogKeybindings, Context::MappingDialog, {
+    close => (Command::Close, ["esc"]),
+    move_up => (Command::MoveUp, ["k", "up"]),
+    move_down => (Command::MoveDown, ["j", "down"]),
     first => (Command::First, ["g"]),
     last => (Command::Last, ["G"]),
     activate => (Command::Activate, ["enter"]),
@@ -909,6 +924,7 @@ impl ResolvedKeymap {
             Context::Normalization,
             Context::NormalizationResult,
             Context::CopyDialog,
+            Context::MappingDialog,
             Context::BrowsePlane,
             Context::BrowseRange,
             Context::BrowseBlock,
@@ -1052,6 +1068,51 @@ mod tests {
             error,
             KeybindingError::GlobalConflict {
                 context: Context::BrowseBlockFilter,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn mapping_dialog_bindings_are_customizable_and_checked_for_global_conflicts() {
+        let keymap = configured(
+            r#"
+            [mapping_dialog]
+            move_down = ['n']
+            activate = ['x']
+            close = ['backspace']
+            last = []
+        "#,
+        )
+        .unwrap();
+        assert_eq!(
+            keymap.resolve(Context::MappingDialog, plain('n')),
+            Some(Command::MoveDown)
+        );
+        assert_eq!(keymap.resolve(Context::MappingDialog, plain('j')), None);
+        assert_eq!(
+            keymap.resolve(Context::MappingDialog, plain('x')),
+            Some(Command::Activate)
+        );
+        assert_eq!(
+            keymap.resolve(Context::MappingDialog, named(KeyCode::Backspace)),
+            Some(Command::Close)
+        );
+        assert_eq!(keymap.resolve(Context::MappingDialog, shift('G')), None);
+        assert_eq!(keymap.resolve(Context::Inspector, plain('n')), None);
+        let error = configured(
+            r#"
+            [global]
+            help = ['x']
+            [mapping_dialog]
+            activate = ['x']
+        "#,
+        )
+        .unwrap_err();
+        assert!(matches!(
+            error,
+            KeybindingError::GlobalConflict {
+                context: Context::MappingDialog,
                 ..
             }
         ));

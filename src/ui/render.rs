@@ -13,7 +13,7 @@ use crate::{
     ui::{
         bookmarks, browser, copy_dialog, glyph_preview, help, inspector,
         layout::{MINIMUM_SIZE, calculate},
-        normalization, property, search, sequence,
+        mapping_dialog, normalization, property, search, sequence,
         settings::UiSettings,
         theme::ColorTheme,
     },
@@ -55,6 +55,9 @@ pub fn render(
         }
         if state.copy_dialog().is_some() {
             copy_dialog::render(frame, layout.main, state, color_theme);
+        }
+        if state.mapping_dialog().is_some() {
+            mapping_dialog::render(frame, layout.main, state, color_theme);
         }
     }
     render_footer(frame, layout.footer, state, keymap, color_theme);
@@ -108,7 +111,9 @@ fn header_location(state: &AppState, context: Context) -> String {
             state.normalization().unwrap().form().label()
         ),
         Context::Normalization => "Sequence / Normalization".to_owned(),
-        Context::CopyDialog => header_location(state, view_context_for_state(state)),
+        Context::CopyDialog | Context::MappingDialog => {
+            header_location(state, view_context_for_state(state))
+        }
         _ => help::context_label(context).to_owned(),
     }
 }
@@ -670,6 +675,48 @@ mod tests {
     }
 
     #[test]
+    fn mapping_dialog_standard() {
+        let state = fixtures::mapping_dialog(
+            CodePoint::from('ß'),
+            crate::inspector::InspectorFieldId::UppercaseMapping,
+        );
+        insta::assert_snapshot!(render_to_text(&state, 100, 30));
+    }
+
+    #[test]
+    fn mapping_dialog_combining_minimum() {
+        let mut state = fixtures::mapping_dialog(
+            CodePoint::from('é'),
+            crate::inspector::InspectorFieldId::Decomposition,
+        );
+        update(
+            &mut state,
+            Action::MoveMappingDialog(crate::mapping_dialog::MappingMove::Next),
+        );
+        let text = render_to_text(&state, 60, 16);
+        assert!(text.contains("◌́"));
+        assert!(text.contains("Enter Inspect"));
+        assert!(text.contains("Esc Cancel"));
+        insta::assert_snapshot!(text);
+    }
+
+    #[test]
+    fn mapping_dialog_long_minimum() {
+        let mut state = fixtures::mapping_dialog(
+            CodePoint::from('ﷺ'),
+            crate::inspector::InspectorFieldId::Decomposition,
+        );
+        update(
+            &mut state,
+            Action::MoveMappingDialog(crate::mapping_dialog::MappingMove::Last),
+        );
+        let text = render_to_text(&state, 60, 16);
+        assert!(text.contains("18/18"));
+        assert!(text.contains("18  U+0645"));
+        insta::assert_snapshot!(text);
+    }
+
+    #[test]
     fn copy_dialog_sequence_standard() {
         let state = sequence_copy_dialog();
         insta::assert_snapshot!(render_to_text(&state, 100, 30));
@@ -913,6 +960,13 @@ mod tests {
         synchronize_inspector(&mut state, width, height);
         synchronize_property(&mut state, width, height);
         synchronize_help(&mut state, width, height, &keymap);
+        if let Some(dialog) = state.mapping_dialog() {
+            let height = mapping_dialog::viewport_height(
+                Rect::new(0, 0, width, height),
+                dialog.code_points().len(),
+            );
+            update(&mut state, Action::ResizeMappingDialogViewport(height));
+        }
         update(
             &mut state,
             Action::ResizeBrowserViewport(browser_list_height(Rect::new(0, 0, width, height))),

@@ -141,6 +141,7 @@ fn run_event_loop(
 enum VisibleScreen {
     Help,
     CopyDialog,
+    MappingDialog,
     Property,
     Inspector,
     Browser(BrowseLevel),
@@ -158,6 +159,9 @@ impl VisibleScreen {
         }
         if state.copy_dialog().is_some() {
             return Self::CopyDialog;
+        }
+        if state.mapping_dialog().is_some() {
+            return Self::MappingDialog;
         }
         if state.property().is_some() {
             return Self::Property;
@@ -237,6 +241,11 @@ fn resize_active_view(state: &mut AppState, area: Rect, keymap: &ResolvedKeymap)
         return;
     }
     if state.copy_dialog().is_some() {
+        return;
+    }
+    if let Some(dialog) = state.mapping_dialog() {
+        let height = crate::ui::mapping_dialog::viewport_height(area, dialog.code_points().len());
+        update(state, Action::ResizeMappingDialogViewport(height));
         return;
     }
     if state.property().is_some() {
@@ -495,6 +504,46 @@ mod tests {
             VisibleScreen::for_state(&state),
             VisibleScreen::NormalizationResult
         );
+    }
+
+    #[test]
+    fn mapping_dialog_clears_at_screen_boundaries_and_survives_help_and_resizing() {
+        use crate::{inspector::InspectorFieldId, mapping_dialog::MappingMove, unicode::CodePoint};
+
+        let mut state =
+            fixtures::mapping_dialog(CodePoint::from('ﷺ'), InspectorFieldId::Decomposition);
+        assert_eq!(
+            VisibleScreen::for_state(&state),
+            VisibleScreen::MappingDialog
+        );
+        resize_active_view(
+            &mut state,
+            Rect::new(0, 0, 100, 30),
+            &ResolvedKeymap::default(),
+        );
+        assert!(!transition_requires_clear(
+            &mut state,
+            Action::MoveMappingDialog(MappingMove::Last)
+        ));
+        resize_active_view(
+            &mut state,
+            Rect::new(0, 0, 60, 16),
+            &ResolvedKeymap::default(),
+        );
+        let dialog = state.mapping_dialog().unwrap();
+        assert_eq!(dialog.selected_index(), 17);
+        assert!(dialog.visible_range().contains(&17));
+        assert!(transition_requires_clear(&mut state, Action::ToggleHelp));
+        assert!(transition_requires_clear(&mut state, Action::CloseHelp));
+        assert_eq!(
+            VisibleScreen::for_state(&state),
+            VisibleScreen::MappingDialog
+        );
+        assert!(transition_requires_clear(
+            &mut state,
+            Action::InspectMappingSelection
+        ));
+        assert_eq!(VisibleScreen::for_state(&state), VisibleScreen::Inspector);
     }
 
     #[test]
