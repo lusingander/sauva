@@ -32,7 +32,7 @@ Some useful distinctions:
 - Numeric Type distinguishes `Decimal`, `Digit`, and `Numeric`. Numeric Value preserves exact integers and fractions, such as `0`, `4`, and `1/2`, including values for numeric ideographs.
 - Decomposition shows the character's Unicode decomposition mapping. To compare the normalized forms of a string, use [Normalization](./normalization.md) from Sequence.
 
-The glyph panel renders the selected code point and shows the font used, when space is available. See [Glyph Preview](../configurations/glyph-preview.md) for font settings and special cases.
+See [Glyph Preview](../configurations/glyph-preview.md) for font settings and special cases.
 
 ## Property Actions
 
@@ -54,7 +54,7 @@ Specification references can be opened in your default browser or copied as URLs
 
 The selected property value can be copied to the system clipboard. Selecting Character copies the actual character, including invisible characters and combining marks. Display aids such as a dotted circle or a `<SPACE>` label are not included in that value.
 
-Unavailable values, such as an encoding for a surrogate, cannot be copied. A status message reports whether copying succeeded or why it failed.
+Unavailable values, such as an encoding for a surrogate, cannot be copied.
 
 Case mappings copy the displayed code points and names, preserving their order and repeated characters. Numeric Value copies its exact number or fraction; `NaN` cannot be copied.
 

@@ -32,7 +32,7 @@ Direct character or code point matches appear first. Name and alias matches foll
 
 Spaces, hyphens, and either end of the name count as word boundaries. For example, `CAT` ranks `CRYING CAT FACE` above `MULTIPLICATION SIGN`.
 
-A code point appears only once even if both its name and an alias match. Matching text is highlighted.
+A code point appears only once even if both its name and an alias match.
 
 ## Operations
 

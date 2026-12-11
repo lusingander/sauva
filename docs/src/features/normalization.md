@@ -30,14 +30,12 @@ Examples of individual transformations:
 
 ## Comparison
 
-The comparison screen shows:
+The comparison screen highlights changed regions and shows:
 
 - The original text and its code point sequence.
 - Whether each form changes the input.
 - Code point (`CP`), UTF-8 byte (`Bytes`), and grapheme cluster (`GC`) counts for each form.
 - The selected form's result, code point sequence, and number of changed regions.
-
-Changed regions use the configured difference colors and underlining. Spaces and invisible characters are represented with display aids; the copied result contains the actual normalized text.
 
 ## Inspect a Result
 
@@ -45,7 +43,7 @@ Each normalized result can be opened as a code point list.
 
 ![Normalization result](https://raw.githubusercontent.com/lusingander/sauva/refs/heads/master/img/sequence-normalization-result.png)
 
-The result is shown alongside the original code point list. As you select a result code point, the corresponding region in the original is highlighted and brought into view. This makes compositions and expansions easier to follow.
+The result appears alongside the original code point list, with corresponding regions highlighted to help follow compositions and expansions.
 
 Result code points can be opened in the [Inspector](./inspector.md) to read their properties.
 

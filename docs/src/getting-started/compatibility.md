@@ -2,7 +2,7 @@
 
 ## Operating Systems
 
-macOS and Linux are supported. Windows is not currently supported.
+macOS and Linux are supported. Windows is not currently supported. See [Requirements](./requirements.md) for the minimum terminal size.
 
 ## Terminal Graphics
 
@@ -58,7 +58,3 @@ Coverage varies by font and version. Install the fonts needed for the characters
 Preferred text and emoji fonts can be configured separately. See [Glyph Preview](../configurations/glyph-preview.md) for the selection order and settings.
 
 Glyph preview fonts are selected independently of the terminal's text font, so terminal-rendered characters and glyph images can look different. The glyph preview settings do not change the terminal's text font.
-
-## Layout
-
-The TUI adapts to the terminal size. Some preview panels are hidden at smaller widths, while the main text view remains available. See [Requirements](./requirements.md) for the minimum size.

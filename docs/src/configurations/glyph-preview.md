@@ -1,6 +1,6 @@
 # Glyph Preview
 
-The glyph preview renders the selected code point as an image using a font installed on your system. When space is available, the preview panel also shows the font family, style, and version.
+The glyph preview renders the selected code point as an image using a font installed on your system.
 
 The image font is selected independently of the terminal's text font. Configure it in the `[glyph_preview]` section:
 
