@@ -1,10 +1,27 @@
 use std::fs;
 
-use termlens::Key;
+use termlens::{Key, Screen};
 
 use crate::support::{
-    TestFiles, footer_contains, quit, resize_and_wait, selected_list_item, spawn,
+    TestFiles, footer_contains, help_for, inspector_subject, quit, resize_and_wait,
+    selected_list_item, spawn, view_is,
 };
+
+fn bookmarks_summary(screen: &Screen, summary: &str) -> bool {
+    view_is(screen, "Bookmarks") && screen.row_text(2).contains(summary)
+}
+
+fn bookmark_selected(screen: &Screen, code_point: &str) -> bool {
+    view_is(screen, "Bookmarks") && selected_list_item(screen, code_point)
+}
+
+fn filter_editing(screen: &Screen, query: &str) -> bool {
+    view_is(screen, "Bookmarks") && screen.row_text(2).contains(&format!("Filter  {query}|"))
+}
+
+fn filter_applied(screen: &Screen) -> bool {
+    bookmarks_summary(screen, "Filter:")
+}
 
 #[test]
 fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector()
@@ -32,37 +49,37 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
     })?;
     terminal.send(Key::Char('M'))?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("2 bookmarks") && selected_list_item(screen, "U+0041")
+        bookmarks_summary(screen, "2 bookmarks") && bookmark_selected(screen, "U+0041")
     })?;
     terminal.send(Key::Char('j'))?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("2 bookmarks")
-            && selected_list_item(screen, "U+2192")
+        bookmarks_summary(screen, "2 bookmarks")
+            && bookmark_selected(screen, "U+2192")
             && screen.contains("02/01/2020 12:04:05 JST")
     })?;
     terminal.send(Key::Char('s'))?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("Oldest first")
-            && screen.row_text(2).contains("2 bookmarks")
-            && selected_list_item(screen, "U+2192")
+        bookmarks_summary(screen, "Oldest first")
+            && bookmarks_summary(screen, "2 bookmarks")
+            && bookmark_selected(screen, "U+2192")
     })?;
     terminal.send(Key::F(1))?;
-    terminal.wait_until(|screen| screen.contains("Keybindings · Bookmarks"))?;
+    terminal.wait_until(|screen| help_for(screen, "Bookmarks"))?;
     terminal.send(Key::F(1))?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("2 bookmarks")
-            && selected_list_item(screen, "U+2192")
-            && screen.row_text(2).contains("Oldest first")
+        bookmarks_summary(screen, "2 bookmarks")
+            && bookmark_selected(screen, "U+2192")
+            && bookmarks_summary(screen, "Oldest first")
     })?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
-        screen.row_text(0).contains("Bookmarks / Inspector") && screen.contains("RIGHTWARDS ARROW")
+        view_is(screen, "Bookmarks / Inspector") && screen.contains("RIGHTWARDS ARROW")
     })?;
     terminal.send(Key::Backspace)?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("2 bookmarks")
-            && selected_list_item(screen, "U+2192")
-            && screen.row_text(2).contains("Oldest first")
+        bookmarks_summary(screen, "2 bookmarks")
+            && bookmark_selected(screen, "U+2192")
+            && bookmarks_summary(screen, "Oldest first")
     })?;
     resize_and_wait(&mut terminal, 60, 16, |screen| {
         footer_contains(screen, &["Esc Close"]) && screen.contains("02/01/2020 12:04:05 JST")
@@ -70,24 +87,24 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
     terminal.send(Key::Char('m'))?;
     terminal.wait_until(|screen| {
         footer_contains(screen, &["Removed bookmark U+2192"])
-            && screen.row_text(2).contains("1 bookmark")
-            && selected_list_item(screen, "U+0041")
+            && bookmarks_summary(screen, "1 bookmark")
+            && bookmark_selected(screen, "U+0041")
     })?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
-        screen.row_text(0).contains("Inspector")
+        view_is(screen, "Inspector")
             && screen.row_text(2).contains("U+0041 · * Bookmarked")
             && !footer_contains(screen, &["Esc Close"])
     })?;
     terminal.send(Key::Char('M'))?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("1 bookmark")
-            && selected_list_item(screen, "U+0041")
-            && screen.row_text(2).contains("Oldest first")
+        bookmarks_summary(screen, "1 bookmark")
+            && bookmark_selected(screen, "U+0041")
+            && bookmarks_summary(screen, "Oldest first")
     })?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
-        screen.row_text(0).contains("Inspector") && !footer_contains(screen, &["Esc Close"])
+        view_is(screen, "Inspector") && !footer_contains(screen, &["Esc Close"])
     })?;
     quit(&mut terminal)?;
 
@@ -95,19 +112,23 @@ fn bookmarks_persist_and_show_configured_dates_and_restore_the_source_inspector(
     restored.wait_until(|screen| screen.row_text(2).contains("U+0041 · * Bookmarked"))?;
     restored.send(Key::Char('M'))?;
     restored.wait_until(|screen| {
-        screen.row_text(2).contains("1 bookmark")
-            && selected_list_item(screen, "U+0041")
-            && screen.row_text(2).contains("Newest first")
+        bookmarks_summary(screen, "1 bookmark")
+            && bookmark_selected(screen, "U+0041")
+            && bookmarks_summary(screen, "Newest first")
     })?;
     restored.send(Key::Char('m'))?;
     restored.wait_until(|screen| {
-        screen.contains("No bookmarks yet") && screen.contains("Removed bookmark U+0041")
+        view_is(screen, "Bookmarks")
+            && screen.contains("No bookmarks yet")
+            && screen.contains("Removed bookmark U+0041")
     })?;
     restored.send(Key::Enter)?;
-    restored.wait_until(|screen| screen.row_text(2).contains("0 bookmarks"))?;
+    restored.wait_until(|screen| bookmarks_summary(screen, "0 bookmarks"))?;
     restored.send(Key::Esc)?;
     restored.wait_until(|screen| {
-        screen.contains("Identity") && !screen.row_text(2).contains("Bookmarked")
+        view_is(screen, "Inspector")
+            && screen.contains("Identity")
+            && !screen.row_text(2).contains("Bookmarked")
     })?;
     quit(&mut restored)?;
     let file: toml::Value = toml::from_str(&fs::read_to_string(&bookmarks)?).unwrap();
@@ -139,98 +160,90 @@ fn bookmark_filter_connects_editing_inspection_sorting_and_removal() -> termlens
     terminal.wait_until(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
     terminal.send(Key::Char('M'))?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("3 bookmarks") && selected_list_item(screen, "U+0041")
+        bookmarks_summary(screen, "3 bookmarks") && bookmark_selected(screen, "U+0041")
     })?;
     terminal.send(Key::Char('/'))?;
-    terminal.wait_until(|screen| screen.row_text(2).contains("Filter  |"))?;
+    terminal.wait_until(|screen| filter_editing(screen, ""))?;
     terminal.send_str("LaTiN")?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("Filter  LaTiN|")
-            && screen.row_text(4).contains("2 / 3 bookmarks")
+        filter_editing(screen, "LaTiN") && screen.row_text(4).contains("2 / 3 bookmarks")
     })?;
     resize_and_wait(&mut terminal, 60, 16, |screen| {
-        screen.row_text(2).contains("Filter  LaTiN|")
+        filter_editing(screen, "LaTiN")
             && !screen.contains("│")
             && footer_contains(screen, &["Clear"])
     })?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("Filter: LaTiN")
-            && screen.row_text(2).contains("2 / 3 bookmarks")
-            && selected_list_item(screen, "U+0041")
+        bookmarks_summary(screen, "Filter: LaTiN")
+            && bookmarks_summary(screen, "2 / 3 bookmarks")
+            && bookmark_selected(screen, "U+0041")
             && screen.contains("Added at")
     })?;
     terminal.send(Key::Char('s'))?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("Oldest first") && selected_list_item(screen, "U+0041")
+        bookmarks_summary(screen, "Oldest first") && bookmark_selected(screen, "U+0041")
     })?;
     terminal.send(Key::Down)?;
-    terminal.wait_until(|screen| selected_list_item(screen, "U+0042"))?;
+    terminal.wait_until(|screen| bookmark_selected(screen, "U+0042"))?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
-        screen.row_text(0).contains("Bookmarks / Inspector")
-            && screen.contains("LATIN CAPITAL LETTER B")
+        view_is(screen, "Bookmarks / Inspector") && screen.contains("LATIN CAPITAL LETTER B")
     })?;
     terminal.send(Key::Backspace)?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("Filter: LaTiN")
-            && screen.row_text(2).contains("Oldest first")
-            && selected_list_item(screen, "U+0042")
+        bookmarks_summary(screen, "Filter: LaTiN")
+            && bookmarks_summary(screen, "Oldest first")
+            && bookmark_selected(screen, "U+0042")
     })?;
     assert_eq!(fs::read_to_string(&path)?, original);
     terminal.send(Key::Char('m'))?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("1 / 2 bookmarks")
-            && selected_list_item(screen, "U+0041")
+        bookmarks_summary(screen, "1 / 2 bookmarks")
+            && bookmark_selected(screen, "U+0041")
             && footer_contains(screen, &["Removed bookmark U+0042"])
     })?;
     terminal.send(Key::Char('/'))?;
-    terminal.wait_until(|screen| screen.row_text(2).contains("Filter  LaTiN|"))?;
+    terminal.wait_until(|screen| filter_editing(screen, "LaTiN"))?;
     terminal.send(Key::Ctrl('u'))?;
     terminal.send_str("u+2192")?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("Filter  u+2192|")
-            && screen.row_text(4).contains("1 / 2 bookmarks")
+        filter_editing(screen, "u+2192") && screen.row_text(4).contains("1 / 2 bookmarks")
     })?;
     terminal.send(Key::Enter)?;
-    terminal.wait_until(|screen| {
-        screen.row_text(2).contains("Filter:") && selected_list_item(screen, "U+2192")
-    })?;
+    terminal.wait_until(|screen| filter_applied(screen) && bookmark_selected(screen, "U+2192"))?;
     terminal.send(Key::Char('/'))?;
-    terminal.wait_until(|screen| screen.row_text(2).contains("Filter  u+2192|"))?;
+    terminal.wait_until(|screen| filter_editing(screen, "u+2192"))?;
     terminal.send_str("x")?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("Filter  u+2192x|") && screen.contains("No matching bookmarks")
+        filter_editing(screen, "u+2192x") && screen.contains("No matching bookmarks")
     })?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("2 bookmarks")
+        bookmarks_summary(screen, "2 bookmarks")
             && !screen.row_text(2).contains("Filter")
-            && selected_list_item(screen, "U+2192")
+            && bookmark_selected(screen, "U+2192")
     })?;
     terminal.send(Key::Char('/'))?;
-    terminal.wait_until(|screen| screen.row_text(2).contains("Filter  |"))?;
+    terminal.wait_until(|screen| filter_editing(screen, ""))?;
     terminal.send_str("no matches")?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("Filter  no matches|")
-            && screen.contains("No matching bookmarks")
+        filter_editing(screen, "no matches") && screen.contains("No matching bookmarks")
     })?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("Filter:")
-            && screen.row_text(2).contains("0 / 2 bookmarks")
+        filter_applied(screen)
+            && bookmarks_summary(screen, "0 / 2 bookmarks")
             && screen.contains("No matching bookmarks")
     })?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("2 bookmarks")
-            && selected_list_item(screen, "U+2192")
+        bookmarks_summary(screen, "2 bookmarks")
+            && bookmark_selected(screen, "U+2192")
             && !screen.contains("No matching bookmarks")
     })?;
     terminal.send(Key::Esc)?;
-    terminal.wait_until(|screen| {
-        screen.row_text(0).contains("Inspector") && screen.row_text(2).contains("U+0041")
-    })?;
+    terminal.wait_until(|screen| inspector_subject(screen, "U+0041"))?;
     quit(&mut terminal)?;
     let file: toml::Value = toml::from_str(&fs::read_to_string(&path)?).unwrap();
     let remaining = file["bookmarks"]
@@ -277,60 +290,56 @@ fn bookmark_custom_bindings_drive_sorting_and_filtering_without_writing_the_file
     terminal.wait_until(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
     terminal.send(Key::Char('M'))?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("3 bookmarks")
-            && selected_list_item(screen, "U+0041")
-            && screen.row_text(2).contains("Newest first")
+        bookmarks_summary(screen, "3 bookmarks")
+            && bookmark_selected(screen, "U+0041")
+            && bookmarks_summary(screen, "Newest first")
             && footer_contains(screen, &["o Sort"])
     })?;
     terminal.send(Key::F(1))?;
     terminal.wait_until(|screen| {
-        screen.contains("Keybindings · Bookmarks") && screen.contains("Switch sort order")
+        help_for(screen, "Bookmarks") && screen.contains("Switch sort order")
     })?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("Newest first") && footer_contains(screen, &["o Sort"])
+        bookmarks_summary(screen, "Newest first") && footer_contains(screen, &["o Sort"])
     })?;
     terminal.send(Key::Char('f'))?;
-    terminal.wait_until(|screen| screen.row_text(2).contains("Filter  |"))?;
+    terminal.wait_until(|screen| filter_editing(screen, ""))?;
     terminal.send_str("letter a")?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("Filter  letter a|")
-            && screen.row_text(4).contains("1 / 3 bookmarks")
+        filter_editing(screen, "letter a") && screen.row_text(4).contains("1 / 3 bookmarks")
     })?;
     // The default apply key is inactive after remapping it.
     terminal.send(Key::Enter)?;
     terminal.send(Key::F(1))?;
     terminal.wait_until(|screen| {
-        screen.contains("Keybindings · Filter Bookmarks")
-            && screen.contains("F3")
-            && screen.contains("F4")
+        help_for(screen, "Filter Bookmarks") && screen.contains("F3") && screen.contains("F4")
     })?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("Filter  letter a|")
-            && footer_contains(screen, &["F3 Apply", "F4 Clear"])
+        filter_editing(screen, "letter a") && footer_contains(screen, &["F3 Apply", "F4 Clear"])
     })?;
     terminal.send(Key::F(3))?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("Filter:")
-            && screen.row_text(2).contains("1 / 3 bookmarks")
-            && selected_list_item(screen, "U+0041")
+        filter_applied(screen)
+            && bookmarks_summary(screen, "1 / 3 bookmarks")
+            && bookmark_selected(screen, "U+0041")
             && footer_contains(screen, &["F5 Clear"])
     })?;
     terminal.send(Key::F(5))?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("3 bookmarks")
-            && !screen.row_text(2).contains("Filter:")
+        bookmarks_summary(screen, "3 bookmarks")
+            && !filter_applied(screen)
             && footer_contains(screen, &["F5 Close"])
     })?;
     terminal.send(Key::Char('f'))?;
-    terminal.wait_until(|screen| screen.row_text(2).contains("Filter  |"))?;
+    terminal.wait_until(|screen| filter_editing(screen, ""))?;
     terminal.send_str("letter b")?;
-    terminal.wait_until(|screen| screen.row_text(2).contains("Filter  letter b|"))?;
+    terminal.wait_until(|screen| filter_editing(screen, "letter b"))?;
     terminal.send(Key::F(4))?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("3 bookmarks")
-            && selected_list_item(screen, "U+0041")
+        bookmarks_summary(screen, "3 bookmarks")
+            && bookmark_selected(screen, "U+0041")
             && footer_contains(screen, &["o Sort", "F5 Close"])
     })?;
     for (label, first) in [
@@ -341,17 +350,15 @@ fn bookmark_custom_bindings_drive_sorting_and_filtering_without_writing_the_file
     ] {
         terminal.send(Key::Char('o'))?;
         let screen = terminal.snapshot_after(|screen| {
-            screen.row_text(2).contains(label) && screen.row_text(3).contains(first)
+            bookmarks_summary(screen, label) && screen.row_text(3).contains(first)
         })?;
         assert!(
-            screen.row_text(2).contains("3 bookmarks") && selected_list_item(&screen, "U+0041"),
+            bookmarks_summary(&screen, "3 bookmarks") && bookmark_selected(&screen, "U+0041"),
             "{screen}"
         );
     }
     terminal.send(Key::F(5))?;
-    terminal.wait_until(|screen| {
-        screen.row_text(0).contains("Inspector") && screen.row_text(2).contains("U+0041")
-    })?;
+    terminal.wait_until(|screen| inspector_subject(screen, "U+0041"))?;
     quit(&mut terminal)?;
     assert_eq!(fs::read_to_string(&path)?, source);
     Ok(())
