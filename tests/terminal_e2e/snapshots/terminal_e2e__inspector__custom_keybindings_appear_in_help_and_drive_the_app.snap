@@ -1,5 +1,5 @@
 ---
-source: tests/terminal_e2e.rs
+source: tests/terminal_e2e/inspector.rs
 expression: help.with_styles()
 ---
 size: 100x30  cursor: hidden

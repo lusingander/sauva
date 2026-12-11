@@ -1,5 +1,5 @@
 ---
-source: tests/terminal_e2e.rs
+source: tests/terminal_e2e/property.rs
 expression: minimum.with_styles()
 ---
 size: 60x16  cursor: hidden

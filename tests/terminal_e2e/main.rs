@@ -1,0 +1,11 @@
+mod bookmarks;
+mod browse;
+mod copy_dialog;
+mod inspector;
+mod mapping;
+mod normalization;
+mod property;
+mod search;
+mod sequence;
+mod support;
+mod terminal;
