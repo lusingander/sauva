@@ -1,6 +1,6 @@
 # Normalization
 
-From [Sequence](./sequence.md), press <kbd>n</kbd> to compare the input with its NFC, NFD, NFKC, and NFKD normalized forms.
+Compare the input from [Sequence](./sequence.md) with its NFC, NFD, NFKC, and NFKD normalized forms.
 
 ```sh
 sauva 'Á①ﬃ'
@@ -54,6 +54,12 @@ Result code points can be opened in the [Inspector](./inspector.md) to read thei
 Quick copying from form comparison takes the whole normalized result as text. The [copy dialog](./copying.md) offers other formats and, from the result list, code point and grapheme cluster targets.
 
 ## Operations
+
+In Sequence:
+
+| Keys | Action |
+| --- | --- |
+| <kbd>n</kbd> | Open normalization comparison |
 
 | Keys | In form comparison | In a result list |
 | --- | --- | --- |

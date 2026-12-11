@@ -1,6 +1,6 @@
 # Search
 
-Press <kbd>/</kbd> in the Inspector to search by character, code point, Unicode name, or formal name alias.
+Find code points by character, code point value, Unicode name, or formal name alias.
 
 ![Search results](https://raw.githubusercontent.com/lusingander/sauva/refs/heads/master/img/filter.png)
 
@@ -35,6 +35,14 @@ Spaces, hyphens, and either end of the name count as word boundaries. For exampl
 A code point appears only once even if both its name and an alias match. Matching text is highlighted.
 
 ## Operations
+
+In the Inspector:
+
+| Keys | Action |
+| --- | --- |
+| <kbd>/</kbd> | Open Search |
+
+In Search:
 
 | Keys | Action |
 | --- | --- |
