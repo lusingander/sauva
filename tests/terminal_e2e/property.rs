@@ -92,6 +92,12 @@ fn property_page_opens_new_and_unavailable_fields_with_custom_bindings(
         terminal.send(Key::Char('j'))?;
     }
     terminal.send(Key::Char('e'))?;
+    press_and_wait(&mut terminal, Key::F(1), |screen| {
+        help_for(screen, "Inspector")
+    })?;
+    press_and_wait(&mut terminal, Key::Esc, |screen| {
+        inspector_subject(screen, code_point) && selected_property(screen, label)
+    })?;
     press_and_wait(&mut terminal, Key::Char('x'), |screen| {
         property_subject(screen, label, code_point) && screen.contains(value)
     })?;
