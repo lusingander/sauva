@@ -770,6 +770,52 @@ mod tests {
         insta::assert_snapshot!(render_to_text(&state, 100, 30));
     }
 
+    #[rstest::rstest]
+    #[case(Context::Sequence)]
+    #[case(Context::Normalization)]
+    fn copy_dialogs_switch_only_the_background_selection_colors(#[case] context: Context) {
+        let theme = test_color_theme();
+        let mut state = fixtures::sequence();
+        update(&mut state, Action::ResizeSequenceViewport(26));
+        if context == Context::Normalization {
+            update(&mut state, Action::OpenNormalization);
+        }
+        let before = render_to_buffer(&state, 100, 30, &theme);
+        let selection = before
+            .content
+            .iter()
+            .enumerate()
+            .filter(|(_, cell)| cell.bg == theme.selection.bg)
+            .map(|(index, _)| index)
+            .collect::<Vec<_>>();
+        assert!(!selection.is_empty());
+
+        update(&mut state, Action::OpenCopyDialog);
+        let background = render_to_buffer(&state, 100, 30, &theme);
+        for index in selection {
+            let cell = &background.content[index];
+            assert_eq!(cell.fg, theme.inactive_selection.fg);
+            assert_eq!(cell.bg, theme.inactive_selection.bg);
+            assert_eq!(cell.symbol(), before.content[index].symbol());
+        }
+        if context == Context::Sequence {
+            assert!(
+                background
+                    .content
+                    .iter()
+                    .any(|cell| cell.bg == theme.selection.bg)
+            );
+        } else {
+            for (x, y) in [(2, 3), (2, 4)] {
+                assert_eq!(background[(x, y)], before[(x, y)]);
+                assert_eq!(background[(x, y)].bg, theme.difference.bg);
+            }
+        }
+
+        update(&mut state, Action::CloseCopyDialog);
+        assert_eq!(render_to_buffer(&state, 100, 30, &theme), before);
+    }
+
     #[test]
     fn copy_dialog_sequence_minimum() {
         let mut state = sequence_copy_dialog();
