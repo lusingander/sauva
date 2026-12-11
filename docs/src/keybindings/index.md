@@ -33,9 +33,9 @@ Context: `inspector`.
 | `activate` | <kbd>Enter</kbd> | Perform the selected property's action |
 | `explain_property` | <kbd>e</kbd> | Explain the selected property |
 | `copy_value` | <kbd>y</kbd> | Copy the selected property value |
-| `open_copy_dialog` | <kbd>Y</kbd> | Choose a representation of the current code point |
+| `open_copy_dialog` | <kbd>Y</kbd> | Open the copy dialog for the current code point |
 | `toggle_properties` | <kbd>a</kbd> | Toggle Relevant / All properties |
-| `search` | <kbd>/</kbd> | Open search |
+| `search` | <kbd>/</kbd> | Open Search |
 | `toggle_bookmark` | <kbd>m</kbd> | Add or remove the current code point's bookmark |
 | `bookmarks` | <kbd>M</kbd> | Open Bookmarks |
 | `browse_planes` | <kbd>p</kbd> | Browse planes |
@@ -82,7 +82,7 @@ Context: `search`.
 | `previous_result` | <kbd>Up</kbd>, <kbd>Ctrl-P</kbd> | Select the previous result |
 | `next_result` | <kbd>Down</kbd>, <kbd>Ctrl-N</kbd> | Select the next result |
 | `inspect_result` | <kbd>Enter</kbd> | Open the selected result in the Inspector |
-| `close` | <kbd>Esc</kbd> | Close search |
+| `close` | <kbd>Esc</kbd> | Close Search |
 
 Character keys edit the query, including <kbd>j</kbd>, <kbd>k</kbd>, and <kbd>q</kbd>. Use the arrow keys or <kbd>Ctrl-P</kbd> / <kbd>Ctrl-N</kbd> to select results. Search input editing keys are reserved and cannot be assigned to commands.
 
@@ -133,7 +133,7 @@ Context: `sequence`.
 | `last` | <kbd>G</kbd> | Select the last code point |
 | `activate` | <kbd>Enter</kbd> | Inspect the selected code point |
 | `normalize` | <kbd>n</kbd> | Compare normalization forms |
-| `open_copy_dialog` | <kbd>Y</kbd> | Open copy candidates |
+| `open_copy_dialog` | <kbd>Y</kbd> | Open the copy dialog |
 
 ## Normalization
 
@@ -148,9 +148,9 @@ Context: `normalization`.
 | `move_down` | <kbd>j</kbd>, <kbd>Down</kbd> | Select the next normalization form |
 | `first` | <kbd>g</kbd> | Select NFC |
 | `last` | <kbd>G</kbd> | Select NFKD |
-| `activate` | <kbd>Enter</kbd> | Inspect the selected normalization result |
-| `copy_value` | <kbd>y</kbd> | Copy the exact normalized text |
-| `open_copy_dialog` | <kbd>Y</kbd> | Choose a representation of the whole normalized result |
+| `activate` | <kbd>Enter</kbd> | Open the selected result |
+| `copy_value` | <kbd>y</kbd> | Copy the whole normalized result |
+| `open_copy_dialog` | <kbd>Y</kbd> | Open the copy dialog for the whole normalized result |
 
 ## Normalization Result
 
@@ -168,7 +168,7 @@ Context: `normalization_result`.
 | `first` | <kbd>g</kbd> | Select the first code point |
 | `last` | <kbd>G</kbd> | Select the last code point |
 | `activate` | <kbd>Enter</kbd> | Inspect the selected code point |
-| `open_copy_dialog` | <kbd>Y</kbd> | Open copy candidates for the normalized text |
+| `open_copy_dialog` | <kbd>Y</kbd> | Open the copy dialog |
 
 Use <kbd>Backspace</kbd> in the Inspector to return to this result.
 
