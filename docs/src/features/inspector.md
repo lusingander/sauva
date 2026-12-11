@@ -51,6 +51,8 @@ The **Block** action opens [code points in the block](./browse.md#blocks).
 
 **Case mappings** and **Decomposition** can be followed to inspect their mapped code points. A single code point opens directly in the Inspector. When a mapping contains multiple code points, a dialog lets you choose one, preserving their order and repeated characters.
 
+![Mapping dialog](https://raw.githubusercontent.com/lusingander/sauva/refs/heads/master/img/mapping-dialog.png)
+
 ## Property Explanations
 
 Property explanations cover a property's meaning, possible values or format, notes, and a specification reference. Explanations are bundled with Sauva and can be read offline, including for unavailable values shown in **All** mode.
