@@ -2,7 +2,7 @@ use rstest::rstest;
 use termlens::{Key, Screen};
 
 use crate::support::{
-    TestFiles, command, footer_contains, help_for, normalization_form, press_and_wait, quit,
+    TestFiles, command, footer_contains, help_for, open_nfkc_comparison, press_and_wait, quit,
     resize_and_wait, selected_sequence_point, spawn, view_is,
 };
 
@@ -79,11 +79,7 @@ fn normalized_copy_dialog_uses_result_text_and_custom_bindings() -> termlens::Re
     )?;
     let mut terminal = spawn(files.command().size(60, 16).args(["A\u{0301}ﬃ"]))?;
     terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+0041"))?;
-    terminal.send(Key::Char('n'))?;
-    terminal.send(Key::Down)?;
-    press_and_wait(&mut terminal, Key::Down, |screen| {
-        normalization_form(screen, "NFKC")
-    })?;
+    open_nfkc_comparison(&mut terminal)?;
     press_and_wait(&mut terminal, Key::Enter, |screen| {
         selected_sequence_point(screen, 1, "U+00C1")
     })?;
@@ -156,13 +152,7 @@ fn normalization_comparison_opens_copy_formats_for_the_whole_selected_result()
 -> termlens::Result<()> {
     let mut terminal = spawn(command().size(60, 16).args(["A\u{301}ﬃ"]))?;
     terminal.wait_until(|screen| selected_sequence_point(screen, 1, "U+0041"))?;
-    press_and_wait(&mut terminal, Key::Char('n'), |screen| {
-        normalization_form(screen, "NFC")
-    })?;
-    terminal.send(Key::Down)?;
-    press_and_wait(&mut terminal, Key::Down, |screen| {
-        normalization_form(screen, "NFKC")
-    })?;
+    open_nfkc_comparison(&mut terminal)?;
     terminal.send(Key::Char('Y'))?;
     let screen = terminal.snapshot_after(|screen| copy_target(screen, "Whole Text"))?;
     assert!(!footer_contains(&screen, &["Target"]), "{screen}");

@@ -145,6 +145,17 @@ pub fn type_and_wait(
     terminal.wait_until(ready)
 }
 
+// Open normalization for the first time from Sequence using the default keybindings.
+pub fn open_nfkc_comparison(terminal: &mut Terminal) -> termlens::Result<()> {
+    press_and_wait(terminal, Key::Char('n'), |screen| {
+        normalization_form(screen, "NFC")
+    })?;
+    terminal.send(Key::Down)?;
+    press_and_wait(terminal, Key::Down, |screen| {
+        normalization_form(screen, "NFKC")
+    })
+}
+
 pub fn resize_and_wait(
     terminal: &mut Terminal,
     columns: u16,
