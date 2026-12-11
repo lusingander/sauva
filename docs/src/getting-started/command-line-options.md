@@ -26,7 +26,7 @@ Input is interpreted in this order:
 3. An argument made entirely of hexadecimal digits is interpreted as a code point. It must contain two to six digits.
 4. Other nonempty text is treated as a string, even if it looks like one character.
 
-Code point values must be between `U+0000` and `U+10FFFF`. Empty input is rejected.
+Code point values must be between `U+0000` and `U+10FFFF`. Empty input is rejected, including with `--text` or stdin.
 
 Without `--output`, one code point opens the Inspector and multiple code points open Sequence mode.
 
@@ -50,8 +50,6 @@ sauva --text 41
 sauva -t U+2192
 ```
 
-Empty text is rejected.
-
 `INPUT` and `--text` cannot be supplied together.
 
 ## Reading from Stdin
@@ -66,7 +64,7 @@ printf 'A\nB\n' | sauva -
 sauva --text - < input.txt
 ```
 
-Sauva reads UTF-8 input until EOF. All whitespace, including trailing LF and CRLF, is preserved. Empty input and invalid UTF-8 are rejected.
+Sauva reads UTF-8 input until EOF. All whitespace, including trailing LF and CRLF, is preserved. Invalid UTF-8 is rejected.
 
 In particular, `echo U+2192 | sauva -` is rejected because the newline is part of the code point notation. Use `printf 'U+2192' | sauva -` for notation, or `echo U+2192 | sauva --text -` to inspect the literal text including its newline.
 
@@ -76,7 +74,7 @@ Since `-` selects stdin, use `sauva U+002D` to inspect the hyphen character itse
 
 ## `-o, --output <FORMAT>`
 
-Print a plain or JSON analysis report, or a quoted JSON or Rust string literal and exit. See [Non-interactive Usage](./non-interactive-usage.md) for formats, examples, and exit codes.
+Print a result and exit without starting the TUI. See [Non-interactive Usage](./non-interactive-usage.md) for output formats, examples, and exit codes.
 
 ## `-g, --graphics <MODE>`
 

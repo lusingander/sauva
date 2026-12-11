@@ -21,7 +21,7 @@ For each code point, Sauva tries:
 
 Missing families and fonts without a usable glyph are skipped.
 
-Sauva does not install fonts. Specify family names for fonts already installed on the machine. The chosen font can vary between code points and between operating systems.
+Specify family names of installed fonts. The selected font can vary by code point and operating system.
 
 For OS-specific font lookup and terminal support, see [Compatibility](../getting-started/compatibility.md).
 

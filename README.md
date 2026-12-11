@@ -82,7 +82,7 @@ Customize colors, fonts, and keybindings in the [configuration file](https://lus
 
 ## Non-interactive Output
 
-Use `-o` / `--output` to print a plain or JSON analysis report, or a quoted JSON or Rust string literal and exit:
+Use `-o` / `--output` to print an analysis report or string literal and exit:
 
 ```sh
 sauva -o plain U+00BD
@@ -95,7 +95,7 @@ See [Non-interactive Usage](https://lusingander.github.io/sauva/getting-started/
 
 Sauva supports macOS and Linux. Glyph previews are supported in kitty and Ghostty. Text features remain available without glyph images. See [Compatibility](https://lusingander.github.io/sauva/getting-started/compatibility.html) for details.
 
-Glyph previews use fonts installed on your system. To extend symbol coverage, you can optionally install Noto Sans Symbols 2. See [Fonts](https://lusingander.github.io/sauva/getting-started/compatibility.html#fonts) for more suggestions.
+Glyph previews use installed fonts. See [Fonts](https://lusingander.github.io/sauva/getting-started/compatibility.html#fonts) for optional fonts to extend character coverage.
 
 ## Contributing
 

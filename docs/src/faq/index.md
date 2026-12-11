@@ -10,7 +10,7 @@ If the panel is hidden or reports `Preview area unavailable`, enlarge the termin
 
 ## Why does the glyph use a different font from my terminal?
 
-Glyph images use their own font settings. Set `glyph_preview.font_families` and `glyph_preview.emoji_font_families` to installed family names. See [Glyph Preview](../configurations/glyph-preview.md#font-selection) for the selection order and examples.
+Glyph images use a separately selected font. Set your preferred font families in [Glyph Preview](../configurations/glyph-preview.md).
 
 ## Why does `sauva 41` open the letter A?
 
