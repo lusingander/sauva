@@ -13,15 +13,15 @@ expression: "render_to_text(&state, 100, 30)"
   Block                      Latin-1 Supplement             ┃
  ─────────────────────────────────────────────────────────  ┃
  Classification                                             ┃
-  General Ca
-  Script     ┌ Follow Mapping ──────────────────────────────────────────────── U+00DF ┐
-  Age        │  Uppercase Mapping                                                     │
-  East Asian │  SS                                                                    │
-  Bidi Class │                                                                        │ pport
- ─────────── │  1  U+0053    S — LATIN CAPITAL LETTER S                               │
- Case        │  2  U+0053    S — LATIN CAPITAL LETTER S                               │
-  Uppercase  └────────────────────────────────────────────────────────────────────────┘
-    U+0053 L
+  General Category           Ll — Lowercase Letter          ┃
+  Script
+  Age        ┌ Uppercase Mapping ───────────────────────────────────────────── U+00DF ┐
+  East Asian │  1  U+0053    S — LATIN CAPITAL LETTER S                               │
+  Bidi Class │  2  U+0053    S — LATIN CAPITAL LETTER S                               │ pport
+ ─────────── └────────────────────────────────────────────────────────────────────────┘
+ Case
+  Uppercase Mapping                                         ┃
+    U+0053 LATIN CAPITAL LETTER S                           ┃
     U+0053 LATIN CAPITAL LETTER S                           ┃
   Titlecase Mapping                                         │
     U+0053 LATIN CAPITAL LETTER S                           │

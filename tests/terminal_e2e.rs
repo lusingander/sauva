@@ -100,7 +100,7 @@ fn follows_a_single_case_mapping_and_returns_to_the_source_inspector() -> termle
     terminal.wait_until(|screen| {
         screen.row_text(2).contains("U+00C9")
             && selected_property(screen, "Character")
-            && !screen.contains("Follow Mapping")
+            && !screen.contains("┌ Uppercase Mapping ")
     })?;
     terminal.send(Key::Backspace)?;
     terminal.wait_until(|screen| {
@@ -120,7 +120,7 @@ fn chooses_a_mapping_component_after_help_resizing_and_cancellation() -> termlen
     terminal.wait_until(|screen| selected_property(screen, "Decomposition"))?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
-        screen.contains("Follow Mapping")
+        screen.contains("┌ Decomposition ")
             && selected_mapping_point(screen, 1, "U+0065")
             && footer_contains(screen, &["Enter Inspect", "Esc Cancel"])
     })?;
@@ -130,36 +130,36 @@ fn chooses_a_mapping_component_after_help_resizing_and_cancellation() -> termlen
     terminal.wait_until(|screen| screen.contains("Keybindings · Follow Mapping"))?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
-        screen.contains("Follow Mapping")
+        screen.contains("┌ Decomposition ")
             && selected_mapping_point(screen, 2, "U+0301")
             && !screen.contains("Keybindings")
     })?;
     resize_and_wait(&mut terminal, 60, 16, |screen| {
-        screen.row_text(5).contains("Follow Mapping")
+        screen.row_text(6).contains("┌ Decomposition ")
             && selected_mapping_point(screen, 2, "U+0301")
             && footer_contains(screen, &["Enter Inspect", "Esc Cancel"])
     })?;
     terminal.send(Key::Esc)?;
     terminal.wait_until(|screen| {
-        !screen.contains("Follow Mapping")
+        !screen.contains("┌ Decomposition ")
             && screen.row_text(2).contains("U+00E9")
             && selected_property(screen, "Decomposition")
     })?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
-        screen.contains("Follow Mapping") && selected_mapping_point(screen, 1, "U+0065")
+        screen.contains("┌ Decomposition ") && selected_mapping_point(screen, 1, "U+0065")
     })?;
     terminal.send(Key::Down)?;
     terminal.wait_until(|screen| selected_mapping_point(screen, 2, "U+0301"))?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
-        !screen.contains("Follow Mapping")
+        !screen.contains("┌ Decomposition ")
             && screen.row_text(2).contains("U+0301")
             && selected_property(screen, "Character")
     })?;
     terminal.send(Key::Backspace)?;
     terminal.snapshot_after(|screen| {
-        !screen.contains("Follow Mapping")
+        !screen.contains("┌ Decomposition ")
             && screen.row_text(2).contains("U+00E9")
             && selected_property(screen, "Decomposition")
     })?;
@@ -196,7 +196,7 @@ fn follows_long_mappings_with_custom_dialog_bindings() -> termlens::Result<()> {
     terminal.wait_until(|screen| selected_property(screen, "Decomposition"))?;
     terminal.send(Key::F(2))?;
     terminal.wait_until(|screen| {
-        screen.contains("Follow Mapping")
+        screen.contains("┌ Decomposition ")
             && selected_mapping_point(screen, 1, "U+0635")
             && footer_contains(screen, &["F3 Inspect", "F4 Cancel"])
     })?;
@@ -205,13 +205,13 @@ fn follows_long_mappings_with_custom_dialog_bindings() -> termlens::Result<()> {
     terminal.send(Key::Char('G'))?;
     terminal.wait_until(|screen| selected_mapping_point(screen, 18, "U+0645"))?;
     resize_and_wait(&mut terminal, 60, 16, |screen| {
-        screen.row_text(3).contains("Follow Mapping")
+        screen.row_text(4).contains("┌ Decomposition ")
             && selected_mapping_point(screen, 18, "U+0645")
             && footer_contains(screen, &["F3 Inspect", "F4 Cancel"])
     })?;
     terminal.send(Key::F(3))?;
     terminal.wait_until(|screen| {
-        !screen.contains("Follow Mapping")
+        !screen.contains("┌ Decomposition ")
             && screen.row_text(2).contains("U+0645")
             && selected_property(screen, "Character")
     })?;
@@ -221,11 +221,11 @@ fn follows_long_mappings_with_custom_dialog_bindings() -> termlens::Result<()> {
     })?;
     terminal.send(Key::F(2))?;
     terminal.wait_until(|screen| {
-        screen.contains("Follow Mapping") && selected_mapping_point(screen, 1, "U+0635")
+        screen.contains("┌ Decomposition ") && selected_mapping_point(screen, 1, "U+0635")
     })?;
     terminal.send(Key::F(4))?;
     terminal.wait_until(|screen| {
-        !screen.contains("Follow Mapping")
+        !screen.contains("┌ Decomposition ")
             && screen.row_text(2).contains("U+FDFA")
             && selected_property(screen, "Decomposition")
     })?;

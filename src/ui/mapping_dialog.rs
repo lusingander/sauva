@@ -5,15 +5,13 @@ use ratatui::{
     text::Line,
     widgets::{Block, Borders, Clear, Paragraph},
 };
-use unicode_segmentation::UnicodeSegmentation;
 
 use crate::{
     app::AppState,
     ui::{
-        layout, padded_line,
+        layout,
         scrollbar::{self, ViewportScrollbar},
         selectable_list_line,
-        text_preview::safe_cluster,
         theme::ColorTheme,
     },
     unicode::UnicodeDatabase,
@@ -22,13 +20,12 @@ use crate::{
 struct DialogLayout {
     background: Rect,
     border: Rect,
-    content: Rect,
     list: Rect,
 }
 
 fn dialog_layout(area: Rect, count: usize) -> DialogLayout {
     let width = area.width.saturating_sub(2).min(76);
-    let height = area.height.min(count.min(6) as u16 + 7);
+    let height = area.height.min(count.min(6) as u16 + 4);
     let background = Rect::new(
         area.x + (area.width - width) / 2,
         area.y + (area.height - height) / 2,
@@ -36,17 +33,10 @@ fn dialog_layout(area: Rect, count: usize) -> DialogLayout {
         height,
     );
     let border = background.inner(Margin::new(1, 1));
-    let content = border.inner(Margin::new(2, 1));
-    let list = Rect::new(
-        content.x,
-        content.y.saturating_add(3),
-        content.width,
-        content.height.saturating_sub(3),
-    );
+    let list = border.inner(Margin::new(2, 1));
     DialogLayout {
         background,
         border,
-        content,
         list,
     }
 }
@@ -66,7 +56,10 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState, theme: &ColorThem
         .borders(Borders::ALL)
         .border_style(theme.border_style())
         .style(theme.base_style())
-        .title(Line::styled(" Follow Mapping ", theme.heading_style()))
+        .title(Line::styled(
+            format!(" {} ", dialog.label()),
+            theme.heading_style(),
+        ))
         .title(Line::styled(format!(" {} ", state.selected()), muted).right_aligned());
     frame.render_widget(Clear, layout.background);
     frame.render_widget(
@@ -74,23 +67,6 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState, theme: &ColorThem
         layout.background,
     );
     frame.render_widget(block, layout.border);
-
-    let text = dialog
-        .code_points()
-        .iter()
-        .filter_map(|point| point.to_char())
-        .collect::<String>();
-    let preview = text.graphemes(true).map(safe_cluster).collect::<String>();
-    frame.render_widget(
-        Paragraph::new(vec![
-            padded_line(
-                Line::styled(dialog.label(), theme.heading_style()),
-                usize::from(layout.content.width),
-            ),
-            padded_line(Line::raw(preview), usize::from(layout.content.width)),
-        ]),
-        layout.content,
-    );
 
     let visible = dialog.visible_range();
     let position_width = count.to_string().len();

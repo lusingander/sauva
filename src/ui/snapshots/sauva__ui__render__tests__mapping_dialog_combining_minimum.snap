@@ -6,15 +6,15 @@ expression: text
 
  Properties · U+00E9                              Relevant
   General Category           Ll — Lowercase Letter
+  Script                     Latin
 
-  ┌ Follow Mapping ────────────────────────────── U+00E9 ┐
-  │  Decomposition                                       │
-  │  é                                                   │
-  │                                                      │
+  ┌ Decomposition ─────────────────────────────── U+00E9 ┐
   │  1  U+0065    e — LATIN SMALL LETTER E               │
   │  2  U+0301    ◌́ — COMBINING ACUTE ACCENT             │
   └──────────────────────────────────────────────────────┘
 
+    U+00C9 LATIN CAPITAL LETTER E WITH ACUTE              ┃
+  Titlecase Mapping                                       ┃
     U+00C9 LATIN CAPITAL LETTER E WITH ACUTE
 
  k/j Select  g/G Ends  Enter Inspect  Esc Cancel    F1 Help
