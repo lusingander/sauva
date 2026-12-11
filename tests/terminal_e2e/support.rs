@@ -18,7 +18,8 @@ pub fn view_is(screen: &Screen, location: &str) -> bool {
 }
 
 pub fn help_for(screen: &Screen, context: &str) -> bool {
-    view_is(screen, "Help") && screen.contains(&format!("Keybindings · {context}"))
+    let heading = format!("Keybindings · {context}");
+    view_is(screen, "Help") && (0..screen.rows()).any(|row| screen.row_text(row).trim() == heading)
 }
 
 pub fn inspector_subject(screen: &Screen, code_point: &str) -> bool {

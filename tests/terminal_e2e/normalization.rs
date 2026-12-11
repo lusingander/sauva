@@ -40,10 +40,12 @@ fn normalization_group_keys_follow_result_clusters_and_update_the_original_highl
     terminal.send(Key::Char('['))?;
     let screen = terminal.snapshot_after(|screen| result_selected(screen, 3, "U+0069"))?;
     assert_eq!(screen.cell(3, 6).unwrap().style().bg, Color::Indexed(6));
-    press_and_wait(&mut terminal, Key::F(1), |screen| {
+    terminal.send(Key::F(1))?;
+    let help = terminal.snapshot_after(|screen| {
         help_for(screen, "Normalization Result")
             && screen.contains("Select the first code point of the next grapheme")
     })?;
+    assert!(!help_for(&help, "Normalization"), "{help}");
     terminal.send(Key::F(1))?;
     quit(&mut terminal)?;
     Ok(())
