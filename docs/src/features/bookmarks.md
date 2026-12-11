@@ -38,7 +38,6 @@ In the Inspector:
 | <kbd>Enter</kbd> | Open the selected code point in the Inspector | Apply the filter and return to the list |
 | <kbd>m</kbd> | Remove the selected bookmark | Edit the query |
 | <kbd>s</kbd> | Switch sort order | Edit the query |
-| <kbd>Esc</kbd> | Clear an active filter; otherwise close Bookmarks | Clear the filter |
 
 <kbd>Backspace</kbd> in the Inspector returns to the bookmark list.
 

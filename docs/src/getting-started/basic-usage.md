@@ -21,11 +21,11 @@ sauva U+2192
 
 The [Inspector](../features/inspector.md) shows the selected code point's properties and glyph preview.
 
-- Use <kbd>h</kbd> / <kbd>l</kbd> or <kbd>Left</kbd> / <kbd>Right</kbd> to inspect adjacent code points.
-- Use <kbd>j</kbd> / <kbd>k</kbd> or <kbd>Down</kbd> / <kbd>Up</kbd> to select a property, then <kbd>y</kbd> to copy its value.
-- Press <kbd>/</kbd> to [search](../features/search.md), or <kbd>p</kbd>, <kbd>r</kbd>, <kbd>b</kbd>, or <kbd>c</kbd> to [browse](../features/browse.md).
+- Use <kbd>Left</kbd> / <kbd>Right</kbd> to inspect adjacent code points.
+- Use <kbd>Up</kbd> / <kbd>Down</kbd> to select a property, then <kbd>y</kbd> to copy its value.
+- Press <kbd>/</kbd> to [search](../features/search.md), or <kbd>b</kbd> to [browse Unicode blocks](../features/browse.md).
 - Press <kbd>F1</kbd> for help with the current screen.
-- Press <kbd>q</kbd> or <kbd>Esc</kbd> to quit from the Inspector. <kbd>Ctrl-C</kbd> quits from any screen.
+- Press <kbd>Esc</kbd> to quit from the Inspector. <kbd>Ctrl-C</kbd> quits from any screen.
 
 ## Analyze a String
 
@@ -37,7 +37,7 @@ sauva 'Á👩‍💻'
 
 The list preserves the input order and groups code points into grapheme clusters.
 
-1. Use <kbd>j</kbd> / <kbd>k</kbd> or <kbd>Down</kbd> / <kbd>Up</kbd> to select a code point.
+1. Use <kbd>Up</kbd> / <kbd>Down</kbd> to select a code point.
 2. Press <kbd>Enter</kbd> to open it in the Inspector, then <kbd>Backspace</kbd> to return.
 3. Press <kbd>n</kbd> in Sequence to compare [normalization forms](../features/normalization.md).
 

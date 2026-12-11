@@ -80,7 +80,7 @@ In the Inspector:
 | <kbd>Y</kbd> | Open the copy dialog for the current code point |
 | <kbd>a</kbd> | Toggle Relevant / All properties |
 | <kbd>/</kbd> | Open Search |
-| <kbd>p</kbd>, <kbd>r</kbd>, <kbd>b</kbd>, <kbd>c</kbd> | Open Browse at the corresponding level |
+| <kbd>p</kbd>, <kbd>r</kbd>, <kbd>b</kbd>, <kbd>c</kbd> | Open [Browse](./browse.md#operations) at the corresponding level |
 | <kbd>m</kbd> / <kbd>M</kbd> | Toggle a bookmark / open Bookmarks |
 | <kbd>Backspace</kbd> | Return to the previous Inspector, bookmark list, or sequence |
 

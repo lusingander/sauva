@@ -49,6 +49,5 @@ In Search:
 | Character keys | Edit the query |
 | <kbd>Up</kbd> / <kbd>Down</kbd> | Select a result |
 | <kbd>Enter</kbd> | Open the selected result in the Inspector |
-| <kbd>Esc</kbd> | Close Search and return to the Inspector |
 
 See [Keybindings](../keybindings/index.md#search) for all Search controls.

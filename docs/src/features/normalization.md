@@ -65,7 +65,6 @@ In Sequence:
 | <kbd>Enter</kbd> | Open the selected result | Open the selected code point in the Inspector |
 | <kbd>y</kbd> | Copy the whole normalized result | — |
 | <kbd>Y</kbd> | Open the copy dialog for the whole normalized result | Open the copy dialog |
-| <kbd>Esc</kbd> | Return to the original sequence | Return to form comparison |
 
 <kbd>Backspace</kbd> in the Inspector returns to the result list.
 

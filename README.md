@@ -64,7 +64,7 @@ printf 'Á👩‍💻' | sauva --text -
 
 ### Keybindings
 
-| Key | Description |
+| Keys | Action |
 | --- | --- |
 | Arrow keys | Move the selection or inspect adjacent code points |
 | <kbd>Enter</kbd> | Open the selected item or inspect a code point |

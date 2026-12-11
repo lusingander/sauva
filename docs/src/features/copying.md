@@ -42,11 +42,18 @@ Surrogates support Code Point List only, such as `U+D800`.
 
 ## Operations
 
+In the Inspector, Sequence, or either Normalization screen:
+
 | Keys | Action |
 | --- | --- |
-| <kbd>Y</kbd> | Inspector, Sequence, or Normalization: open the copy dialog |
-| <kbd>Up</kbd> / <kbd>Down</kbd> | Copy dialog: select a target when multiple targets are available |
-| <kbd>Left</kbd> / <kbd>Right</kbd> | Copy dialog: cycle through the available formats |
-| <kbd>Enter</kbd> | Copy dialog: copy the selected target and format |
+| <kbd>Y</kbd> | Open the copy dialog |
+
+In the copy dialog:
+
+| Keys | Action |
+| --- | --- |
+| <kbd>Up</kbd> / <kbd>Down</kbd> | Select a target when multiple targets are available |
+| <kbd>Left</kbd> / <kbd>Right</kbd> | Select a format |
+| <kbd>Enter</kbd> | Copy the selected target and format |
 
 See [Keybindings](../keybindings/index.md#copy-dialog) for all copy dialog controls and [Custom Keybindings](../keybindings/custom-keybindings.md) to change them.

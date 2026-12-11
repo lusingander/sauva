@@ -53,6 +53,5 @@ In the Inspector:
 | <kbd>/</kbd> | Edit the Block name filter | — |
 | <kbd>Enter</kbd> | Open the next level or inspect the selected code point | Apply the filter and return to the Block list |
 | <kbd>Backspace</kbd> | Return to the previous browse level, or to the Inspector at the starting level | Edit the query |
-| <kbd>Esc</kbd> | Clear an active filter in the Block list; otherwise close Browse | Clear the filter |
 
 See [Keybindings](../keybindings/index.md#browse-lists) for all Browse controls.

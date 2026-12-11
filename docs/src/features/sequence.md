@@ -45,6 +45,8 @@ The [copy dialog](./copying.md) copies the selected code point, its whole graphe
 
 ## Operations
 
+In Sequence:
+
 | Keys | Action |
 | --- | --- |
 | <kbd>Up</kbd> / <kbd>Down</kbd> | Select a code point |
