@@ -98,7 +98,9 @@ fn follows_a_single_case_mapping_and_returns_to_the_source_inspector() -> termle
     terminal.wait_until(|screen| selected_property(screen, "Uppercase Mapping"))?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
-        screen.row_text(2).contains("U+00C9") && !screen.contains("Follow Mapping")
+        screen.row_text(2).contains("U+00C9")
+            && selected_property(screen, "Character")
+            && !screen.contains("Follow Mapping")
     })?;
     terminal.send(Key::Backspace)?;
     terminal.wait_until(|screen| {
@@ -151,7 +153,9 @@ fn chooses_a_mapping_component_after_help_resizing_and_cancellation() -> termlen
     terminal.wait_until(|screen| selected_mapping_point(screen, 2, "U+0301"))?;
     terminal.send(Key::Enter)?;
     terminal.wait_until(|screen| {
-        !screen.contains("Follow Mapping") && screen.row_text(2).contains("U+0301")
+        !screen.contains("Follow Mapping")
+            && screen.row_text(2).contains("U+0301")
+            && selected_property(screen, "Character")
     })?;
     terminal.send(Key::Backspace)?;
     terminal.snapshot_after(|screen| {
@@ -207,7 +211,9 @@ fn follows_long_mappings_with_custom_dialog_bindings() -> termlens::Result<()> {
     })?;
     terminal.send(Key::F(3))?;
     terminal.wait_until(|screen| {
-        !screen.contains("Follow Mapping") && screen.row_text(2).contains("U+0645")
+        !screen.contains("Follow Mapping")
+            && screen.row_text(2).contains("U+0645")
+            && selected_property(screen, "Character")
     })?;
     terminal.send(Key::Backspace)?;
     terminal.wait_until(|screen| {

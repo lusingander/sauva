@@ -1458,21 +1458,34 @@ mod tests {
     }
 
     #[test]
-    fn mapping_jumps_restore_each_source_inspector() {
+    fn mapping_jumps_start_at_the_first_property_and_restore_each_source_inspector() {
         use crate::inspector::InspectorFieldId;
 
         let mut state = AppState::with_selected(CodePoint::from('é'));
         update(&mut state, Action::ToggleInspectorProperties);
         select_inspector_field(&mut state, InspectorFieldId::UppercaseMapping);
         let first = state.inspector().clone();
+        assert!(first.offset() > 0);
         update(&mut state, Action::ActivateInspectorField);
         assert_eq!(state.selected(), CodePoint::from('É'));
+        assert_eq!(
+            selected_inspector_field(&state),
+            InspectorFieldId::Character
+        );
+        assert_eq!(state.inspector().offset(), 0);
+        assert_eq!(state.inspector().display_mode(), first.display_mode());
         assert!(state.has_inspector_parent());
 
         select_inspector_field(&mut state, InspectorFieldId::LowercaseMapping);
         let second = state.inspector().clone();
         update(&mut state, Action::ActivateInspectorField);
         assert_eq!(state.selected(), CodePoint::from('é'));
+        assert_eq!(
+            selected_inspector_field(&state),
+            InspectorFieldId::Character
+        );
+        assert_eq!(state.inspector().offset(), 0);
+        assert_eq!(state.inspector().display_mode(), second.display_mode());
         update(&mut state, Action::BackInspector);
         assert_eq!(state.selected(), CodePoint::from('É'));
         assert_eq!(state.inspector(), &second);
@@ -1634,6 +1647,11 @@ mod tests {
         assert_eq!(dialog.selected(), CodePoint::from(target));
         update(&mut state, Action::InspectMappingSelection);
         assert_eq!(state.selected(), CodePoint::from(target));
+        assert_eq!(
+            selected_inspector_field(&state),
+            crate::inspector::InspectorFieldId::Character,
+        );
+        assert_eq!(state.inspector().offset(), 0);
         update(&mut state, Action::BackInspector);
         assert_eq!(state.selected(), CodePoint::from(source));
         assert_eq!(state.inspector_field().unwrap().id(), field);
@@ -1648,6 +1666,11 @@ mod tests {
         let inspector = state.inspector().clone();
         update(&mut state, Action::ActivateInspectorField);
         assert_eq!(state.selected(), CodePoint::from('Å'));
+        assert_eq!(
+            selected_inspector_field(&state),
+            InspectorFieldId::Character
+        );
+        assert_eq!(state.inspector().offset(), 0);
         assert!(state.mapping_dialog().is_none());
         update(&mut state, Action::BackInspector);
         assert_eq!(state.selected(), CodePoint::from('Å'));

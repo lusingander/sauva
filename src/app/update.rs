@@ -6,7 +6,7 @@ use crate::{
     bookmarks::Bookmark,
     browser::{BrowseState, BrowseTarget},
     copy_dialog::CopyDialogState,
-    inspector::{InspectorAction, InspectorFieldId},
+    inspector::{InspectorAction, InspectorFieldId, InspectorMove},
     mapping_dialog::MappingDialogState,
     normalization::NormalizationState,
     property::PropertyState,
@@ -604,6 +604,7 @@ fn follow_mapping(state: &mut AppState, code_point: CodePoint) {
             .inspector_history
             .push((state.selected, state.inspector.clone()));
         select_code_point(state, code_point);
+        state.inspector.move_selection(InspectorMove::First);
     }
 }
 
