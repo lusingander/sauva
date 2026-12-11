@@ -399,7 +399,7 @@ mod tests {
         ));
         assert!(transition_requires_clear(
             &mut sequence,
-            Action::ReturnToSequence,
+            Action::BackInspector,
         ));
     }
 
@@ -445,10 +445,7 @@ mod tests {
             &mut state,
             Action::InspectSequenceCodePoint
         ));
-        assert!(transition_requires_clear(
-            &mut state,
-            Action::ReturnToSequence
-        ));
+        assert!(transition_requires_clear(&mut state, Action::BackInspector));
         assert_eq!(
             VisibleScreen::for_state(&state),
             VisibleScreen::NormalizationResult

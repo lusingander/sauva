@@ -431,15 +431,17 @@ pub struct InspectorField {
     action: Option<InspectorAction>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum InspectorAction {
     BrowseBlock,
+    FollowMapping(Vec<CodePoint>),
 }
 
 impl InspectorAction {
-    pub const fn label(self) -> &'static str {
+    pub const fn label(&self) -> &'static str {
         match self {
             Self::BrowseBlock => "Browse block",
+            Self::FollowMapping(_) => "Follow mapping",
         }
     }
 }
@@ -601,6 +603,7 @@ impl InspectorField {
                 id,
                 InspectorSection::Case,
                 label,
+                code_point,
                 mapping.mapping(),
             ));
         }
@@ -701,6 +704,7 @@ impl InspectorField {
                 InspectorFieldId::Decomposition,
                 InspectorSection::Normalization,
                 "Decomposition",
+                code_point,
                 decomposition.mapping(),
             ));
         } else {
@@ -769,16 +773,22 @@ impl InspectorField {
         id: InspectorFieldId,
         section: InspectorSection,
         label: &'static str,
+        source: CodePoint,
         mapping: impl Iterator<Item = CodePoint>,
     ) -> Self {
-        Self::copyable(
+        let code_points = mapping.collect::<Vec<_>>();
+        let field = Self::copyable(
             id,
             section,
             label,
-            mapping.map(|code_point| {
+            code_points.iter().copied().map(|code_point| {
                 let name = UnicodeDatabase::primary_name_or_fallback(code_point);
                 format!("{code_point} {name}")
             }),
+        );
+        field.with_action(
+            (code_points.as_slice() != [source])
+                .then_some(InspectorAction::FollowMapping(code_points)),
         )
     }
 
@@ -844,8 +854,8 @@ impl InspectorField {
         self.copy_value.as_deref()
     }
 
-    pub const fn action(&self) -> Option<InspectorAction> {
-        self.action
+    pub const fn action(&self) -> Option<&InspectorAction> {
+        self.action.as_ref()
     }
 }
 
@@ -855,7 +865,7 @@ mod tests {
     use crate::fixtures;
 
     #[test]
-    fn only_named_block_fields_offer_an_action() {
+    fn only_named_blocks_offer_block_browsing() {
         for mode in [InspectorDisplayMode::Relevant, InspectorDisplayMode::All] {
             for (value, has_block) in [
                 (0x0041, true),
@@ -864,16 +874,15 @@ mod tests {
                 (0x2fe0, false),
             ] {
                 let fields = InspectorField::for_code_point(CodePoint::new(value).unwrap(), mode);
-                let actions = fields
+                let block = fields
                     .iter()
-                    .filter_map(|field| field.action().map(|action| (field.id(), action)))
-                    .collect::<Vec<_>>();
-                let expected = if has_block {
-                    vec![(InspectorFieldId::Block, InspectorAction::BrowseBlock)]
-                } else {
-                    Vec::new()
-                };
-                assert_eq!(actions, expected, "{value:04X} in {mode:?} mode");
+                    .find(|field| field.id() == InspectorFieldId::Block)
+                    .unwrap();
+                assert_eq!(
+                    block.action(),
+                    has_block.then_some(&InspectorAction::BrowseBlock),
+                    "{value:04X} in {mode:?} mode",
+                );
             }
         }
     }
@@ -882,22 +891,34 @@ mod tests {
     fn case_fields_preserve_full_mapping_order_and_show_identity_only_in_all_mode() {
         let fields =
             InspectorField::for_code_point(CodePoint::from('ß'), InspectorDisplayMode::Relevant);
-        for (id, expected) in [
+        for (id, expected, mapping) in [
             (
                 InspectorFieldId::UppercaseMapping,
-                "U+0053 LATIN CAPITAL LETTER S\nU+0053 LATIN CAPITAL LETTER S",
+                r#"U+0053 LATIN CAPITAL LETTER S
+U+0053 LATIN CAPITAL LETTER S"#,
+                "SS",
             ),
             (
                 InspectorFieldId::TitlecaseMapping,
-                "U+0053 LATIN CAPITAL LETTER S\nU+0073 LATIN SMALL LETTER S",
+                r#"U+0053 LATIN CAPITAL LETTER S
+U+0073 LATIN SMALL LETTER S"#,
+                "Ss",
             ),
             (
                 InspectorFieldId::CaseFolding,
-                "U+0073 LATIN SMALL LETTER S\nU+0073 LATIN SMALL LETTER S",
+                r#"U+0073 LATIN SMALL LETTER S
+U+0073 LATIN SMALL LETTER S"#,
+                "ss",
             ),
         ] {
             let field = fields.iter().find(|field| field.id() == id).unwrap();
             assert_eq!(field.copy_value(), Some(expected));
+            assert_eq!(
+                field.action(),
+                Some(&InspectorAction::FollowMapping(
+                    mapping.chars().map(CodePoint::from).collect(),
+                )),
+            );
         }
         assert!(
             fields
@@ -910,6 +931,7 @@ mod tests {
             .find(|field| field.id() == InspectorFieldId::UppercaseMapping)
             .unwrap();
         assert_eq!(uppercase.values(), ["U+0041 LATIN CAPITAL LETTER A"]);
+        assert_eq!(uppercase.action(), None);
         assert_eq!(
             uppercase.copy_value(),
             Some("U+0041 LATIN CAPITAL LETTER A")
@@ -1420,7 +1442,17 @@ mod tests {
         );
         assert_eq!(
             decomposition.copy_value(),
-            Some("U+0065 LATIN SMALL LETTER E\nU+0301 COMBINING ACUTE ACCENT")
+            Some(
+                r#"U+0065 LATIN SMALL LETTER E
+U+0301 COMBINING ACUTE ACCENT"#
+            )
+        );
+        assert_eq!(
+            decomposition.action(),
+            Some(&InspectorAction::FollowMapping(vec![
+                CodePoint::from('e'),
+                CodePoint::from('\u{0301}'),
+            ])),
         );
     }
 }

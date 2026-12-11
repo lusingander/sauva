@@ -76,7 +76,7 @@ pub enum Action {
     SwitchBookmarkSort,
     ResizeBookmarksViewport(usize),
     InspectBookmark,
-    ReturnToBookmarks,
+    BackInspector,
     ToggleBookmark,
     CompleteBookmark {
         entries: Vec<Bookmark>,
@@ -86,7 +86,6 @@ pub enum Action {
     ResizeSequenceViewport(usize),
     ResizeNormalizationOriginalViewport(usize),
     InspectSequenceCodePoint,
-    ReturnToSequence,
     OpenNormalization,
     MoveNormalization(NormalizationMove),
     CloseNormalization,
@@ -213,6 +212,7 @@ pub struct AppState {
     #[default(CodePoint::from('A'))]
     selected: CodePoint,
     inspector: InspectorState,
+    inspector_history: Vec<(CodePoint, InspectorState)>,
     property: Option<PropertyState>,
     reference_request: Option<&'static str>,
     browse: Option<BrowseState>,
@@ -301,7 +301,7 @@ impl AppState {
     }
 
     pub fn has_inspector_parent(&self) -> bool {
-        self.inspecting_bookmark || self.sequence().is_some()
+        !self.inspector_history.is_empty() || self.inspecting_bookmark || self.sequence().is_some()
     }
 
     pub fn take_bookmark_request(&mut self) -> Option<BookmarkRequest> {
@@ -454,7 +454,7 @@ mod tests {
             super::Action::MoveCodePoint(super::CodePointMove::Next),
         );
         super::update(&mut state, super::Action::ToggleInspectorProperties);
-        super::update(&mut state, super::Action::ReturnToSequence);
+        super::update(&mut state, super::Action::BackInspector);
         assert_eq!(state.selected(), code_point);
         assert_eq!(state.inspector(), &inspector);
         assert_eq!(state.view(), super::View::Inspector);
@@ -479,7 +479,7 @@ mod tests {
         super::update(&mut state, super::Action::CloseProperty);
         assert_eq!(state.inspector(), &inspector);
         assert_eq!(state.preview_code_point(), Some(code_point));
-        super::update(&mut state, super::Action::ReturnToSequence);
+        super::update(&mut state, super::Action::BackInspector);
         assert_eq!(state.view(), super::View::Sequence);
         assert_eq!(state.sequence().unwrap().analysis().source(), "éß");
     }
@@ -584,7 +584,7 @@ mod tests {
         update(&mut state, Action::InspectBookmark);
         assert!(state.inspecting_bookmark());
         assert_eq!(state.selected(), CodePoint::from('→'));
-        update(&mut state, Action::ReturnToBookmarks);
+        update(&mut state, Action::BackInspector);
         assert_eq!(
             state.bookmarks().sort(),
             crate::bookmarks::BookmarkSort::OldestFirst
@@ -592,7 +592,7 @@ mod tests {
         update(&mut state, Action::CloseBookmarks);
         assert!(!state.inspecting_bookmark());
         assert_eq!(state.selected(), CodePoint::from('A'));
-        update(&mut state, Action::ReturnToSequence);
+        update(&mut state, Action::BackInspector);
         assert_eq!(state.view(), View::Sequence);
         assert_eq!(state.sequence().unwrap().selected_index(), 0);
         update(&mut state, Action::ToggleBookmark);
@@ -652,7 +652,7 @@ mod tests {
         assert_eq!(state.preview_code_point(), Some(CodePoint::from('B')));
         update(&mut state, Action::InspectBookmark);
         assert_eq!(state.selected(), CodePoint::from('B'));
-        update(&mut state, Action::ReturnToBookmarks);
+        update(&mut state, Action::BackInspector);
         assert_eq!(state.bookmarks().filter().unwrap().value(), "latin");
         assert_eq!(
             state.bookmarks().selected().unwrap().code_point(),
@@ -794,7 +794,7 @@ mod tests {
         );
         assert_eq!(state.sequence().unwrap().selected_index(), 3);
         update(&mut state, Action::InspectSequenceCodePoint);
-        update(&mut state, Action::ReturnToSequence);
+        update(&mut state, Action::BackInspector);
         assert_eq!(state.sequence().unwrap().selected_index(), 3);
         update(&mut state, Action::ReturnToNormalization);
         update(&mut state, Action::CloseNormalization);
@@ -862,7 +862,7 @@ mod tests {
         update(&mut state, Action::InspectSequenceCodePoint);
         assert_eq!(state.selected().value(), 0x1f4bb);
         update(&mut state, Action::MoveCodePoint(CodePointMove::Previous));
-        update(&mut state, Action::ReturnToSequence);
+        update(&mut state, Action::BackInspector);
         assert_eq!(state.preview_code_point().unwrap().value(), 0x1f4bb);
         assert_eq!(state.sequence().unwrap().selected_index(), 5);
         assert_eq!(state.sequence().unwrap().visible_range(), 4..6);
@@ -915,7 +915,7 @@ mod tests {
         assert_eq!(state.sequence().unwrap().code_points().len(), 1);
         assert_eq!(state.preview_code_point().unwrap().value(), 0x00c1);
         update(&mut state, Action::InspectSequenceCodePoint);
-        update(&mut state, Action::ReturnToSequence);
+        update(&mut state, Action::BackInspector);
         update(&mut state, Action::ReturnToNormalization);
         assert_eq!(state.view(), View::Normalization);
     }
@@ -1074,7 +1074,7 @@ mod tests {
             Some("\u{302}")
         );
         update(&mut state, Action::CloseCopyDialog);
-        update(&mut state, Action::ReturnToSequence);
+        update(&mut state, Action::BackInspector);
         assert_eq!(state.sequence().unwrap().selected().value(), 0x301);
     }
 
@@ -1443,6 +1443,103 @@ mod tests {
     }
 
     #[test]
+    fn mapping_jumps_restore_each_source_inspector() {
+        use crate::inspector::InspectorFieldId;
+
+        let mut state = AppState::with_selected(CodePoint::from('é'));
+        update(&mut state, Action::ToggleInspectorProperties);
+        select_inspector_field(&mut state, InspectorFieldId::UppercaseMapping);
+        let first = state.inspector().clone();
+        update(&mut state, Action::ActivateInspectorField);
+        assert_eq!(state.selected(), CodePoint::from('É'));
+        assert!(state.has_inspector_parent());
+
+        select_inspector_field(&mut state, InspectorFieldId::LowercaseMapping);
+        let second = state.inspector().clone();
+        update(&mut state, Action::ActivateInspectorField);
+        assert_eq!(state.selected(), CodePoint::from('é'));
+        update(&mut state, Action::BackInspector);
+        assert_eq!(state.selected(), CodePoint::from('É'));
+        assert_eq!(state.inspector(), &second);
+        update(&mut state, Action::BackInspector);
+        assert_eq!(state.selected(), CodePoint::from('é'));
+        assert_eq!(state.inspector(), &first);
+        assert!(!state.has_inspector_parent());
+
+        update(&mut state, Action::BackInspector);
+        assert_eq!(state.selected(), CodePoint::from('é'));
+        assert_eq!(state.inspector(), &first);
+    }
+
+    #[test]
+    fn mapping_jumps_preserve_sequence_normalization_and_bookmark_origins() {
+        use crate::inspector::InspectorFieldId;
+
+        let mut sequence = AppState::with_sequence("éß".to_owned());
+        update(&mut sequence, Action::InspectSequenceCodePoint);
+        let mut normalized = AppState::with_sequence("éß".to_owned());
+        update(&mut normalized, Action::OpenNormalization);
+        update(&mut normalized, Action::InspectNormalizationResult);
+        update(&mut normalized, Action::InspectSequenceCodePoint);
+        let mut bookmark = AppState::default();
+        bookmark.set_bookmarks(vec![Bookmark::new(
+            CodePoint::from('é'),
+            jiff::Timestamp::UNIX_EPOCH,
+        )]);
+        update(&mut bookmark, Action::OpenBookmarks);
+        update(&mut bookmark, Action::InspectBookmark);
+
+        for (mut state, parent) in [
+            (sequence, View::Sequence),
+            (normalized, View::Sequence),
+            (bookmark, View::Bookmarks),
+        ] {
+            let sequence = state.original_sequence().cloned();
+            let normalization_result = state.showing_normalization_result();
+            select_inspector_field(&mut state, InspectorFieldId::UppercaseMapping);
+            let inspector = state.inspector().clone();
+            update(&mut state, Action::ActivateInspectorField);
+            assert_eq!(state.selected(), CodePoint::from('É'));
+            update(&mut state, Action::BackInspector);
+            assert_eq!(state.view(), View::Inspector);
+            assert_eq!(state.selected(), CodePoint::from('é'));
+            assert_eq!(state.inspector(), &inspector);
+            assert_eq!(state.showing_normalization_result(), normalization_result);
+            if let Some(sequence) = sequence {
+                assert_eq!(
+                    state.original_sequence().unwrap().analysis(),
+                    sequence.analysis()
+                );
+                assert_eq!(
+                    state.original_sequence().unwrap().selected_index(),
+                    sequence.selected_index()
+                );
+            }
+            update(&mut state, Action::BackInspector);
+            assert_eq!(state.view(), parent);
+        }
+    }
+
+    #[test]
+    fn inspecting_a_new_list_item_discards_previous_mapping_jumps() {
+        use crate::inspector::InspectorFieldId;
+
+        let mut state = AppState::with_selected(CodePoint::from('é'));
+        select_inspector_field(&mut state, InspectorFieldId::UppercaseMapping);
+        update(&mut state, Action::ActivateInspectorField);
+        update(&mut state, Action::OpenSearch);
+        update(&mut state, Action::CloseSearch);
+        assert!(state.has_inspector_parent());
+        update(&mut state, Action::OpenSearch);
+        edit_search_query(&mut state, "U+0042");
+        update(&mut state, Action::InspectSearchResult);
+        assert_eq!(state.selected(), CodePoint::from('B'));
+        assert!(!state.has_inspector_parent());
+        update(&mut state, Action::BackInspector);
+        assert_eq!(state.selected(), CodePoint::from('B'));
+    }
+
+    #[test]
     fn inspector_activation_ignores_fields_without_an_action_and_overlay_input() {
         let mut state = AppState::default();
         update(&mut state, Action::ActivateInspectorField);
@@ -1738,7 +1835,7 @@ mod tests {
 
         update(&mut state, Action::MoveCodePoint(CodePointMove::Next));
         assert_eq!(state.selected().value(), 0x2193);
-        update(&mut state, Action::ReturnToSequence);
+        update(&mut state, Action::BackInspector);
 
         assert_eq!(state.view(), View::Sequence);
         assert_eq!(state.sequence().unwrap().selected_index(), 1);
@@ -1758,7 +1855,7 @@ mod tests {
         assert_eq!(state.selected().value(), 0x03a9);
         assert_eq!(state.sequence().unwrap().selected_index(), 1);
 
-        update(&mut state, Action::ReturnToSequence);
+        update(&mut state, Action::BackInspector);
         assert_eq!(state.view(), View::Sequence);
         assert_eq!(state.preview_code_point().unwrap().value(), 0x2192);
     }
@@ -1777,7 +1874,7 @@ mod tests {
         edit_search_query(&mut state, "Ω");
         update(&mut state, Action::InspectSearchResult);
         assert_eq!(state.selected().value(), 0x03a9);
-        update(&mut state, Action::ReturnToSequence);
+        update(&mut state, Action::BackInspector);
 
         assert_eq!(state.view(), View::Sequence);
         assert_eq!(state.preview_code_point().unwrap().value(), 0x200d);
@@ -1800,7 +1897,7 @@ mod tests {
         assert_eq!(state.selected().value(), 0x0042);
         assert_eq!(state.sequence().unwrap().selected_index(), 0);
 
-        update(&mut state, Action::ReturnToSequence);
+        update(&mut state, Action::BackInspector);
         assert_eq!(state.view(), View::Sequence);
         assert_eq!(state.preview_code_point().unwrap().value(), 0x0041);
     }

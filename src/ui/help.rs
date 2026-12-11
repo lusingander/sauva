@@ -197,7 +197,9 @@ pub fn footer(
         _ => false,
     };
     let inspector_action = if context == Context::Inspector {
-        state.inspector_field().and_then(|field| field.action())
+        state
+            .inspector_field()
+            .and_then(|field| field.action().map(|action| action.label()))
     } else {
         None
     };
@@ -206,7 +208,7 @@ pub fn footer(
         .into_iter()
         .filter_map(|mut item| {
             if context == Context::Inspector && item.commands == [Command::Activate] {
-                item.description = inspector_action?.label();
+                item.description = inspector_action?;
             }
             if matches!(context, Context::BrowseBlock | Context::Bookmarks)
                 && has_filter

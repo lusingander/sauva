@@ -201,7 +201,9 @@ fn update_inspector(state: &mut AppState, action: Action) {
                 .map(|field| PropertyState::new(state.selected, field));
         }
         Action::ActivateInspectorField if !state.help.is_open() => {
-            if let Some(action) = state.inspector_field().and_then(|field| field.action()) {
+            if let Some(field) = state.inspector_field()
+                && let Some(action) = field.action()
+            {
                 match action {
                     InspectorAction::BrowseBlock => {
                         if let Some(browse) = BrowseState::in_block(state.selected) {
@@ -209,6 +211,11 @@ fn update_inspector(state: &mut AppState, action: Action) {
                             state.browse = Some(browse);
                             state.view = View::Browser;
                             refresh_preview_for_change(state, previous_preview);
+                        }
+                    }
+                    InspectorAction::FollowMapping(code_points) => {
+                        if let [code_point] = code_points.as_slice() {
+                            follow_mapping(state, *code_point);
                         }
                     }
                 }
@@ -256,19 +263,21 @@ fn update_inspector(state: &mut AppState, action: Action) {
             state.view = View::Bookmarks;
             refresh_preview_for_change(state, previous_preview);
         }
-        Action::ReturnToBookmarks if state.inspecting_bookmark => {
+        Action::BackInspector if !state.help.is_open() => {
             let previous_preview = state.preview_code_point();
-            state.view = View::Bookmarks;
+            if let Some((code_point, inspector)) = state.inspector_history.pop() {
+                state.selected = code_point;
+                state.inspector = inspector;
+            } else if state.inspecting_bookmark {
+                state.view = View::Bookmarks;
+            } else if state.sequence.is_some() {
+                state.view = View::Sequence;
+            }
             refresh_preview_for_change(state, previous_preview);
         }
         Action::OpenSearch => {
             state.search.get_or_insert_with(SearchState::default);
             state.view = View::Search;
-        }
-        Action::ReturnToSequence if state.sequence.is_some() && !state.inspecting_bookmark => {
-            let previous_preview = state.preview_code_point();
-            state.view = View::Sequence;
-            refresh_preview_for_change(state, previous_preview);
         }
         _ => {}
     }
@@ -309,6 +318,7 @@ fn update_browser(state: &mut AppState, action: Action) {
                 (browse.advance(), browse.cursor())
             };
             if target == BrowseTarget::Inspector {
+                state.inspector_history.clear();
                 select_code_point(state, cursor);
                 state.view = View::Inspector;
                 state.browse = None;
@@ -356,6 +366,7 @@ fn update_search(state: &mut AppState, action: Action) {
                 .expect("the search view always has search state")
                 .selected_result()
             {
+                state.inspector_history.clear();
                 select_code_point(state, result.code_point());
                 state.view = View::Inspector;
             }
@@ -400,6 +411,7 @@ fn update_bookmarks(state: &mut AppState, action: Action) {
         }
         Action::InspectBookmark => {
             if let Some(entry) = state.bookmarks.selected() {
+                state.inspector_history.clear();
                 select_code_point(state, entry.code_point());
                 state.inspecting_bookmark = true;
                 state.view = View::Inspector;
@@ -432,6 +444,7 @@ fn update_sequence(state: &mut AppState, action: Action) {
                 .resize_original_viewport(state.sequence.as_ref().unwrap().analysis(), height);
         }
         Action::InspectSequenceCodePoint => {
+            state.inspector_history.clear();
             state.inspecting_bookmark = false;
             let selected = state
                 .sequence()
@@ -533,6 +546,15 @@ fn update_copy_dialog(state: &mut AppState, action: Action) {
             state.footer_status = Some(status);
         }
         _ => {}
+    }
+}
+
+fn follow_mapping(state: &mut AppState, code_point: CodePoint) {
+    if state.selected != code_point {
+        state
+            .inspector_history
+            .push((state.selected, state.inspector.clone()));
+        select_code_point(state, code_point);
     }
 }
 

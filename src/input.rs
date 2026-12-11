@@ -48,10 +48,6 @@ pub fn action_for_key(state: &AppState, key: KeyEvent, keymap: &ResolvedKeymap) 
         if key.kind == KeyEventKind::Repeat && !command.is_repeatable() {
             return None;
         }
-        if context == Context::Inspector && command == Command::Back && state.inspecting_bookmark()
-        {
-            return Some(Action::ReturnToBookmarks);
-        }
         if context == Context::BrowseBlock
             && command == Command::Close
             && state.browse().unwrap().block_filter().is_some()
@@ -186,7 +182,7 @@ fn action_for_command(context: Context, command: Command) -> Option<Action> {
         (X::Inspector, C::BrowseRanges) => Some(Action::OpenBrowser(BrowseLevel::Range)),
         (X::Inspector, C::BrowseBlocks) => Some(Action::OpenBrowser(BrowseLevel::Block)),
         (X::Inspector, C::BrowseCodePoints) => Some(Action::OpenBrowser(BrowseLevel::CodePointTable)),
-        (X::Inspector, C::Back) => Some(Action::ReturnToSequence),
+        (X::Inspector, C::Back) => Some(Action::BackInspector),
         (X::Search, C::PreviousResult) => Some(Action::MoveSearch(SearchMove::Previous)),
         (X::Search, C::NextResult) => Some(Action::MoveSearch(SearchMove::Next)),
         (X::Search, C::InspectResult) => Some(Action::InspectSearchResult),
@@ -287,7 +283,7 @@ mod tests {
                 &state,
                 KeyEvent::new(KeyCode::Backspace, KeyModifiers::NONE)
             ),
-            Some(Action::ReturnToBookmarks)
+            Some(Action::BackInspector)
         );
         crate::app::update(&mut state, Action::ToggleHelp);
         assert_eq!(action_for_key(&state, key('m')), None);
@@ -1203,7 +1199,7 @@ mod tests {
                 &state,
                 KeyEvent::new(KeyCode::Backspace, KeyModifiers::NONE)
             ),
-            Some(Action::ReturnToSequence)
+            Some(Action::BackInspector)
         );
     }
 
