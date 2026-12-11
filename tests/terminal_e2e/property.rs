@@ -109,7 +109,16 @@ fn property_page_opens_new_and_unavailable_fields_with_custom_bindings(
     press_and_wait(&mut terminal, Key::Esc, |screen| {
         view_is(screen, "Property")
     })?;
-    terminal.send(Key::Char('n'))?;
+    resize_and_wait(&mut terminal, 60, 16, |screen| {
+        property_subject(screen, label, code_point)
+            && screen.contains("Current value")
+            && footer_contains(screen, &["F1 Help"])
+    })?;
+    press_and_wait(&mut terminal, Key::Char('n'), |screen| {
+        property_subject(screen, label, code_point)
+            && !screen.contains("Current value")
+            && screen.contains(value)
+    })?;
     press_and_wait(&mut terminal, Key::Backspace, |screen| {
         inspector_subject(screen, code_point)
     })?;
