@@ -168,6 +168,20 @@ fn block_filter_uses_custom_bindings_and_input_cursor_without_changing_search()
     )?;
     let mut terminal = spawn(files.command())?;
     terminal.wait_until(|screen| screen.contains("LATIN CAPITAL LETTER A"))?;
+    press_and_wait(&mut terminal, Key::Char('s'), |screen| {
+        view_is(screen, "Search") && screen.contains("Search by name or alias")
+    })?;
+    type_and_wait(&mut terminal, "rightwards arrow", |screen| {
+        view_is(screen, "Search")
+            && screen.row_text(2).contains("rightwards arrow")
+            && selected_list_item(screen, "U+2192")
+    })?;
+    press_and_wait(&mut terminal, Key::Down, |screen| {
+        view_is(screen, "Search") && selected_list_item(screen, "U+219B")
+    })?;
+    press_and_wait(&mut terminal, Key::Esc, |screen| {
+        view_is(screen, "Inspector") && inspector_subject(screen, "U+0041")
+    })?;
     press_and_wait(&mut terminal, Key::Char('b'), |screen| {
         footer_contains(screen, &["f Filter", "F5 Close"])
     })?;
@@ -228,13 +242,14 @@ fn block_filter_uses_custom_bindings_and_input_cursor_without_changing_search()
         view_is(screen, "Inspector")
     })?;
     press_and_wait(&mut terminal, Key::Char('s'), |screen| {
-        view_is(screen, "Search") && screen.contains("Search by name or alias")
-    })?;
-    type_and_wait(&mut terminal, "U+2192", |screen| {
-        screen.contains("RIGHTWARDS ARROW")
+        view_is(screen, "Search")
+            && screen.row_text(2).contains("rightwards arrow")
+            && selected_list_item(screen, "U+219B")
     })?;
     press_and_wait(&mut terminal, Key::Enter, |screen| {
-        view_is(screen, "Inspector") && screen.contains("RIGHTWARDS ARROW")
+        view_is(screen, "Inspector")
+            && inspector_subject(screen, "U+219B")
+            && screen.contains("RIGHTWARDS ARROW WITH STROKE")
     })?;
     quit(&mut terminal)?;
     Ok(())
