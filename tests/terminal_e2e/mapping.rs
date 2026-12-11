@@ -1,4 +1,4 @@
-use termlens::{Key, Screen};
+use termlens::{Key, Screen, Terminal};
 
 use crate::support::{
     TestFiles, command, footer_contains, help_for, inspector_property, inspector_subject,
@@ -7,6 +7,15 @@ use crate::support::{
 
 fn mapping_selected(screen: &Screen, position: usize, code_point: &str) -> bool {
     screen.contains("┌ Decomposition ") && selected_mapping_point(screen, position, code_point)
+}
+
+fn select_decomposition(terminal: &mut Terminal) -> termlens::Result<()> {
+    press_and_wait(terminal, Key::Char('G'), |screen| {
+        selected_property(screen, "Unicode Version")
+    })?;
+    press_and_wait(terminal, Key::Up, |screen| {
+        selected_property(screen, "Decomposition")
+    })
 }
 
 #[test]
@@ -34,12 +43,7 @@ fn follows_a_single_case_mapping_and_returns_to_the_source_inspector() -> termle
 fn chooses_a_mapping_component_after_help_resizing_and_cancellation() -> termlens::Result<()> {
     let mut terminal = spawn(command().args(["é"]))?;
     terminal.wait_until(|screen| inspector_subject(screen, "U+00E9"))?;
-    press_and_wait(&mut terminal, Key::Char('G'), |screen| {
-        selected_property(screen, "Unicode Version")
-    })?;
-    press_and_wait(&mut terminal, Key::Up, |screen| {
-        selected_property(screen, "Decomposition")
-    })?;
+    select_decomposition(&mut terminal)?;
     press_and_wait(&mut terminal, Key::Enter, |screen| {
         mapping_selected(screen, 1, "U+0065")
             && footer_contains(screen, &["Enter Inspect", "Esc Cancel"])
@@ -95,12 +99,7 @@ fn follows_long_mappings_with_custom_dialog_bindings() -> termlens::Result<()> {
     )?;
     let mut terminal = spawn(files.command().args(["U+FDFA"]))?;
     terminal.wait_until(|screen| inspector_subject(screen, "U+FDFA"))?;
-    press_and_wait(&mut terminal, Key::Char('G'), |screen| {
-        selected_property(screen, "Unicode Version")
-    })?;
-    press_and_wait(&mut terminal, Key::Up, |screen| {
-        selected_property(screen, "Decomposition")
-    })?;
+    select_decomposition(&mut terminal)?;
     press_and_wait(&mut terminal, Key::F(2), |screen| {
         mapping_selected(screen, 1, "U+0635")
             && footer_contains(screen, &["F3 Inspect", "F4 Cancel"])
