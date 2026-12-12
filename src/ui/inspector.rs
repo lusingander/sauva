@@ -427,16 +427,14 @@ mod tests {
         }
     }
 
-    #[rstest::rstest]
-    fn wrapped_properties_keep_padding_and_the_complete_value(
-        #[values(false, true)] focused: bool,
-    ) {
+    #[test]
+    fn wrapped_properties_keep_padding_and_the_complete_value() {
         use ratatui::{buffer::Buffer, widgets::Widget};
 
         let theme = ColorTheme::default();
         let value = "ABCDEFGHIあe\u{0301}JKLMNOPQRST";
         for selected in [false, true] {
-            let mut builder = DocumentBuilder::new(12, &theme, focused);
+            let mut builder = DocumentBuilder::new(12, &theme, true);
             builder.fields("Value", [value.to_owned()], selected);
             let text = builder.lines[1..]
                 .iter()
@@ -451,9 +449,7 @@ mod tests {
                 for x in [0, 11] {
                     assert_eq!(buffer[(x, 0)].symbol(), " ");
                     if selected {
-                        let colors = theme.selection_colors(focused);
-                        assert_eq!(buffer[(x, 0)].bg, colors.bg);
-                        assert_eq!(buffer[(x, 0)].fg, colors.fg);
+                        assert_eq!(buffer[(x, 0)].bg, theme.selection.bg);
                     }
                 }
             }

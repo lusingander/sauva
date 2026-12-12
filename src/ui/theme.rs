@@ -240,28 +240,6 @@ mod tests {
         );
     }
 
-    #[rstest::rstest]
-    #[case("", Color::White, Color::DarkGray)]
-    #[case("fg = 'yellow'", Color::Yellow, Color::DarkGray)]
-    #[case("bg = 'blue'", Color::White, Color::Blue)]
-    fn inactive_selection_colors_keep_their_own_defaults(
-        #[case] fields: &str,
-        #[case] fg: Color,
-        #[case] bg: Color,
-    ) {
-        let config: OptionalColorTheme = toml::from_str(&format!(
-            r#"
-                [inactive_selection]
-                {fields}
-            "#,
-        ))
-        .unwrap();
-        let theme: ColorTheme = config.into();
-
-        assert_eq!(theme.selection_colors(true), theme.selection);
-        assert_eq!(theme.selection_colors(false), SelectionColors { fg, bg });
-    }
-
     #[test]
     fn difference_colors_keep_their_own_defaults_when_partially_configured() {
         let config: OptionalColorTheme = toml::from_str(

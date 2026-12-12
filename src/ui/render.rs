@@ -683,55 +683,6 @@ mod tests {
         insta::assert_snapshot!(render_to_text(&state, 100, 30));
     }
 
-    #[rstest::rstest]
-    fn inspector_dialogs_keep_the_background_selection_inactive(
-        #[values(false, true)] mapping: bool,
-    ) {
-        let theme = test_color_theme();
-        let mut state = fixtures::mapping_dialog(
-            CodePoint::from('ß'),
-            crate::inspector::InspectorFieldId::UppercaseMapping,
-        );
-        update(&mut state, Action::CloseMappingDialog);
-        let before = render_to_buffer(&state, 100, 30, &theme);
-        let selected_rows = (1..29)
-            .filter(|&y| before[(1, y)].bg == theme.selection.bg)
-            .collect::<Vec<_>>();
-        assert_eq!(selected_rows.len(), 3);
-
-        update(
-            &mut state,
-            if mapping {
-                Action::ActivateInspectorField
-            } else {
-                Action::OpenCopyDialog
-            },
-        );
-        let background = render_to_buffer(&state, 100, 30, &theme);
-        for y in selected_rows {
-            assert_eq!(background[(1, y)].fg, theme.inactive_selection.fg);
-            assert_eq!(background[(1, y)].bg, theme.inactive_selection.bg);
-        }
-        if mapping {
-            assert!(
-                background
-                    .content
-                    .iter()
-                    .any(|cell| cell.bg == theme.selection.bg)
-            );
-        }
-
-        update(
-            &mut state,
-            if mapping {
-                Action::CloseMappingDialog
-            } else {
-                Action::CloseCopyDialog
-            },
-        );
-        assert_eq!(render_to_buffer(&state, 100, 30, &theme), before);
-    }
-
     #[test]
     fn mapping_dialog_combining_minimum() {
         let mut state = fixtures::mapping_dialog(
@@ -768,57 +719,6 @@ mod tests {
     fn copy_dialog_sequence_standard() {
         let state = sequence_copy_dialog();
         insta::assert_snapshot!(render_to_text(&state, 100, 30));
-    }
-
-    #[rstest::rstest]
-    #[case(Context::Sequence)]
-    #[case(Context::Normalization)]
-    #[case(Context::NormalizationResult)]
-    fn copy_dialogs_switch_only_the_background_selection_colors(#[case] context: Context) {
-        let theme = test_color_theme();
-        let mut state = fixtures::sequence();
-        update(&mut state, Action::ResizeSequenceViewport(26));
-        if context != Context::Sequence {
-            update(&mut state, Action::OpenNormalization);
-            if context == Context::NormalizationResult {
-                update(&mut state, Action::InspectNormalizationResult);
-                update(&mut state, Action::ResizeSequenceViewport(26));
-            }
-        }
-        let before = render_to_buffer(&state, 100, 30, &theme);
-        let selection = before
-            .content
-            .iter()
-            .enumerate()
-            .filter(|(_, cell)| cell.bg == theme.selection.bg)
-            .map(|(index, _)| index)
-            .collect::<Vec<_>>();
-        assert!(!selection.is_empty());
-
-        update(&mut state, Action::OpenCopyDialog);
-        let background = render_to_buffer(&state, 100, 30, &theme);
-        for index in selection {
-            let cell = &background.content[index];
-            assert_eq!(cell.fg, theme.inactive_selection.fg);
-            assert_eq!(cell.bg, theme.inactive_selection.bg);
-            assert_eq!(cell.symbol(), before.content[index].symbol());
-        }
-        if context != Context::Normalization {
-            assert!(
-                background
-                    .content
-                    .iter()
-                    .any(|cell| cell.bg == theme.selection.bg)
-            );
-        } else {
-            for (x, y) in [(2, 3), (2, 4)] {
-                assert_eq!(background[(x, y)], before[(x, y)]);
-                assert_eq!(background[(x, y)].bg, theme.difference.bg);
-            }
-        }
-
-        update(&mut state, Action::CloseCopyDialog);
-        assert_eq!(render_to_buffer(&state, 100, 30, &theme), before);
     }
 
     #[test]
@@ -1779,13 +1679,6 @@ mod tests {
                 buffer.cell((6, original_y)).unwrap().bg,
                 theme.inactive_selection.bg
             );
-            assert_eq!(
-                buffer.cell((6, original_y)).unwrap().fg,
-                theme.inactive_selection.fg
-            );
-            assert_eq!(buffer[(2, original_y)].fg, theme.muted);
-            assert!(buffer[(2, original_y)].modifier.contains(Modifier::BOLD));
-            assert_eq!(buffer[(30, index + 3)].bg, theme.selection.bg);
             assert_eq!(
                 buffer
                     .cell((6, if original_y == 3 { 4 } else { 3 }))

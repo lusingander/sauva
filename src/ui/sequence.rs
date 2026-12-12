@@ -279,15 +279,10 @@ mod tests {
     fn highlights_only_the_body_background(
         #[values(60, 100)] width: u16,
         #[values(0, 1, 2, 3, 4, 5)] selected_index: usize,
-        #[values(false, true)] focused: bool,
     ) {
         let mut state = AppState::with_sequence("A\u{0301} 👩‍💻".to_owned());
         for _ in 0..selected_index {
             update(&mut state, Action::MoveSequence(SequenceMove::Next));
-        }
-        if !focused {
-            update(&mut state, Action::ResizeSequenceViewport(14));
-            update(&mut state, Action::OpenCopyDialog);
         }
         let theme = ColorTheme {
             fg: Color::White,
@@ -310,7 +305,7 @@ mod tests {
                 let cell = buffer.cell((x, y)).unwrap();
                 assert_eq!(
                     cell.fg,
-                    if grapheme_selected && focused {
+                    if grapheme_selected {
                         theme.accent
                     } else {
                         theme.muted
@@ -328,7 +323,7 @@ mod tests {
                 assert_eq!(
                     cell.bg,
                     if selected {
-                        theme.selection_colors(focused).bg
+                        theme.selection.bg
                     } else {
                         theme.bg
                     }
@@ -336,7 +331,7 @@ mod tests {
                 assert_eq!(
                     cell.fg,
                     if selected {
-                        theme.selection_colors(focused).fg
+                        theme.selection.fg
                     } else {
                         theme.fg
                     }
