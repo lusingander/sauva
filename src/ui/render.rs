@@ -210,7 +210,7 @@ mod tests {
             MINIMUM_SIZE, STANDARD_SIZE, WIDE_SIZE, browser_list_height, search_result_height,
             sequence_list_height,
         },
-        ui::theme::{DifferenceColors, SelectionColors, StatusColors},
+        ui::theme::{DifferenceColors, InactiveSelectionColors, SelectionColors, StatusColors},
     };
 
     #[rstest::rstest]
@@ -1087,6 +1087,10 @@ mod tests {
                 fg: Color::White,
                 bg: Color::DarkGray,
             },
+            inactive_selection: InactiveSelectionColors {
+                fg: Color::LightCyan,
+                bg: Color::Red,
+            },
             difference: DifferenceColors {
                 fg: Color::Black,
                 bg: Color::Yellow,
@@ -1671,7 +1675,10 @@ mod tests {
         for index in 0..4 {
             let buffer = render_to_buffer(&state, 60, 16, &theme);
             let original_y = if index < 3 { 3 } else { 4 };
-            assert_eq!(buffer.cell((6, original_y)).unwrap().bg, theme.selection.bg);
+            assert_eq!(
+                buffer.cell((6, original_y)).unwrap().bg,
+                theme.inactive_selection.bg
+            );
             assert_eq!(
                 buffer
                     .cell((6, if original_y == 3 { 4 } else { 3 }))

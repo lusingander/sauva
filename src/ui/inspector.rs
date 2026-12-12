@@ -16,7 +16,7 @@ use crate::{
         key_value, layout, padded_line, padded_line_content_width,
         scrollbar::{self, ViewportScrollbar},
         theme::ColorTheme,
-        workspace,
+        view_has_focus, workspace,
     },
     unicode::CodePoint,
 };
@@ -88,6 +88,7 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState, color_theme: &Col
         state.inspector().display_mode(),
         state.inspector().selected_index(),
         color_theme,
+        view_has_focus(state),
     );
     let range = state.inspector().visible_range();
     let start = range.start.min(document.lines.len());
@@ -120,7 +121,7 @@ struct InspectorDocument {
 
 impl InspectorDocument {
     fn for_code_point(code_point: CodePoint, width: usize, mode: InspectorDisplayMode) -> Self {
-        Self::with_color_theme(code_point, width, mode, 0, &ColorTheme::default())
+        Self::with_color_theme(code_point, width, mode, 0, &ColorTheme::default(), true)
     }
 
     fn with_color_theme(
@@ -129,8 +130,9 @@ impl InspectorDocument {
         mode: InspectorDisplayMode,
         selected_index: usize,
         color_theme: &ColorTheme,
+        focused: bool,
     ) -> Self {
-        let mut builder = DocumentBuilder::new(width, color_theme);
+        let mut builder = DocumentBuilder::new(width, color_theme, focused);
         let mut field_ranges = Vec::new();
         let mut groups = Vec::new();
         let fields = InspectorField::for_code_point(code_point, mode);
@@ -179,16 +181,18 @@ struct DocumentBuilder {
     width: usize,
     label_width: usize,
     color_theme: ColorTheme,
+    focused: bool,
 }
 
 impl DocumentBuilder {
-    fn new(width: usize, color_theme: &ColorTheme) -> Self {
+    fn new(width: usize, color_theme: &ColorTheme, focused: bool) -> Self {
         let label_width = LABEL_WIDTH.min(padded_line_content_width(width).saturating_sub(1));
         Self {
             lines: Vec::new(),
             width,
             label_width,
             color_theme: *color_theme,
+            focused,
         }
     }
 
@@ -206,7 +210,8 @@ impl DocumentBuilder {
     }
 
     fn fields(&mut self, label: &str, values: impl IntoIterator<Item = String>, selected: bool) {
-        let selected_style = selected.then(|| self.color_theme.selection.style());
+        let selected_style =
+            selected.then(|| self.color_theme.selection_colors(self.focused).style());
         let lines = key_value::property_lines(
             label,
             values,
@@ -429,7 +434,7 @@ mod tests {
         let theme = ColorTheme::default();
         let value = "ABCDEFGHIあe\u{0301}JKLMNOPQRST";
         for selected in [false, true] {
-            let mut builder = DocumentBuilder::new(12, &theme);
+            let mut builder = DocumentBuilder::new(12, &theme, true);
             builder.fields("Value", [value.to_owned()], selected);
             let text = builder.lines[1..]
                 .iter()

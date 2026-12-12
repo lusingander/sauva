@@ -7,7 +7,7 @@ use crate::{
         scrollbar::{self, ViewportScrollbar},
         selectable_list_line, sequence,
         theme::ColorTheme,
-        workspace,
+        view_has_focus, workspace,
     },
     unicode::text::TextAnalysis,
 };
@@ -44,6 +44,7 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState, theme: &ColorThem
         &comparison.result,
         &format!("{} Result", normalization.form().label()),
         theme,
+        view_has_focus(state),
     );
 }
 
@@ -86,6 +87,7 @@ fn render_original(frame: &mut Frame, area: Rect, state: &AppState, theme: &Colo
                 &marked,
                 grapheme_width,
                 theme,
+                false,
             );
             let row = selectable_list_line(
                 Line::from(format!(
@@ -95,7 +97,7 @@ fn render_original(frame: &mut Frame, area: Rect, state: &AppState, theme: &Colo
                 )),
                 selected.contains(&index),
                 body.width,
-                theme.selection,
+                theme.selection_colors(false),
             );
             (gutter, row)
         })

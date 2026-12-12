@@ -1,6 +1,12 @@
 use std::ops::Range;
 
-use ratatui::{Frame, layout::Rect, style::Style, text::Line, widgets::Paragraph};
+use ratatui::{
+    Frame,
+    layout::Rect,
+    style::{Modifier, Style},
+    text::Line,
+    widgets::Paragraph,
+};
 
 use crate::{
     app::AppState,
@@ -10,7 +16,7 @@ use crate::{
         scrollbar::{self, ViewportScrollbar},
         selectable_list_line, selection_preview,
         theme::ColorTheme,
-        workspace,
+        view_has_focus, workspace,
     },
     unicode::{UnicodeDatabase, text::TextAnalysis},
 };
@@ -39,6 +45,7 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState, color_theme: &Col
         sequence,
         "Code Points",
         color_theme,
+        view_has_focus(state),
     );
 }
 
@@ -48,6 +55,7 @@ pub fn render_list(
     sequence: &SequenceState,
     title: &str,
     color_theme: &ColorTheme,
+    focused: bool,
 ) {
     let count = sequence.code_points().len();
     let grapheme_count = sequence.analysis().graphemes().len();
@@ -81,6 +89,7 @@ pub fn render_list(
                 &(selected_grapheme..selected_grapheme + 1),
                 grapheme_width,
                 color_theme,
+                focused,
             );
             let code_point = point.code_point();
             let selected = sequence.selected_index() == index;
@@ -94,7 +103,7 @@ pub fn render_list(
                 )),
                 selected,
                 body.width,
-                color_theme.selection,
+                color_theme.selection_colors(focused),
             );
             (gutter_row, row)
         })
@@ -136,6 +145,7 @@ pub fn grapheme_gutter(
     marked: &Range<usize>,
     width: usize,
     theme: &ColorTheme,
+    focused: bool,
 ) -> Line<'static> {
     let point = &analysis.code_points()[index];
     let range = analysis.graphemes()[point.grapheme_index()].code_point_range();
@@ -155,7 +165,11 @@ pub fn grapheme_gutter(
     Line::styled(
         format!("{label:>width$} {boundary} "),
         if marked.contains(&point.grapheme_index()) {
-            theme.accent_style()
+            if focused {
+                theme.accent_style()
+            } else {
+                Style::new().fg(theme.muted).add_modifier(Modifier::BOLD)
+            }
         } else {
             Style::new().fg(theme.muted)
         },

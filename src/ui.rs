@@ -40,6 +40,13 @@ pub struct GlyphPreviewRequest {
     pub placeholder: Rect,
 }
 
+fn view_has_focus(state: &AppState) -> bool {
+    !state.help().is_open()
+        && state.property().is_none()
+        && state.copy_dialog().is_none()
+        && state.mapping_dialog().is_none()
+}
+
 pub fn glyph_preview_request(
     area: Rect,
     state: &AppState,

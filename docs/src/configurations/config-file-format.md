@@ -26,12 +26,16 @@ These settings control the TUI's colors:
 | `match` | `"yellow"` | Search and block filter matches |
 | `key` | `"yellow"` | Key labels in help and the footer |
 | `link` | `"blue"` | Link text |
-| `selection.fg` | `"black"` | Selected item text |
-| `selection.bg` | `"cyan"` | Selected item background |
+| `selection.fg` | `"black"` | Active selection text |
+| `selection.bg` | `"cyan"` | Active selection background |
+| `inactive_selection.fg` | `"white"` | Inactive selection text |
+| `inactive_selection.bg` | `"darkgray"` | Inactive selection background |
 | `difference.fg` | `"black"` | Text in changed normalization spans |
 | `difference.bg` | `"yellow"` | Background of changed normalization spans |
 | `status.info` | `"green"` | Informational status messages |
 | `status.warning` | `"yellow"` | Warning status messages |
+
+Inactive selection colors apply to selections behind dialogs and the Original reference in normalization results.
 
 Changed normalization spans are also underlined. Their colors are configured separately from the selection colors.
 

@@ -13,7 +13,7 @@ use crate::{
     normalization::TextMetrics,
     ui::{
         padded_line, padded_line_content_width, selectable_list_line, text_preview::safe_cluster,
-        theme::ColorTheme,
+        theme::ColorTheme, view_has_focus,
     },
     unicode::text::{NormalizationForm, TextAnalysis},
 };
@@ -109,7 +109,7 @@ pub fn render(frame: &mut Frame, area: Rect, state: &AppState, theme: &ColorThem
             table_row(&left, &right, table_width, Style::default()),
             selected,
             canvas.width,
-            theme.selection,
+            theme.selection_colors(view_has_focus(state)),
         ));
     }
     lines.push(Line::default());
